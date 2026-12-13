@@ -1,0 +1,818 @@
+/* LAMBDA-studio, the "sage" look: light, open, and quiet.
+
+   The page is a whitish grey. Cards are a step lighter, and the two panes of
+   a program (its source and what LAMBDA3 answered) are white, the lightest
+   thing on the page. Pastel sage is the calm colour: the mark, what is
+   selected, the main button. Soft pink is the accent: the Run button, what
+   is not saved yet. Two places are dark, as a frame: the thin status strip on
+   top and the hero half of the sign-in portal.
+
+   Type is Roboto for reading and Roboto Mono for headings, labels, and code.
+   Both are served by this site from /studio/fonts/ (Apache License 2.0, the
+   licence texts are in that folder). Nothing is loaded from anywhere else.
+
+   States are always written out in words (Unsaved changes, PASS, FAIL), never
+   shown by colour alone. Every pair of text and background used below has a
+   contrast of at least 4.5 to 1 (tests/test_looks.py computes them).
+
+   The layout: the status strip, a header with the mark, the two sections, and
+   the account, a rail on the left with what is saved, and the work in cards
+   in the main column, with room around everything. A program's source and
+   what LAMBDA3 answered stand side by side, with the status of the last run
+   and its error code in a line under both. The page's own markup is flat
+   (header, notes, tabs, main), so the header, main, and each view are laid
+   out as if their children stood directly in one grid (display: contents).
+
+   This is the default look. Start the server with --look classic for the
+   plain one. */
+
+@font-face { font-family: "Roboto"; font-weight: 400; font-display: swap; src: url("/studio/fonts/roboto-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Roboto"; font-weight: 500; font-display: swap; src: url("/studio/fonts/roboto-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Roboto"; font-weight: 700; font-display: swap; src: url("/studio/fonts/roboto-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Roboto Mono"; font-weight: 400; font-display: swap; src: url("/studio/fonts/roboto-mono-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Roboto Mono"; font-weight: 500; font-display: swap; src: url("/studio/fonts/roboto-mono-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Roboto Mono"; font-weight: 600; font-display: swap; src: url("/studio/fonts/roboto-mono-latin-600-normal.woff2") format("woff2"); }
+
+:root {
+  color-scheme: light;
+
+  /* Surfaces, from the page (darkest) to the panes (lightest). */
+  --bg: #eceeec;
+  --rail: #f2f4f2;
+  --bar: #fbfcfb;
+  --panel: #f7f8f7;
+  --raised: #fbfcfb;
+  --field: #ffffff;
+  --line: #dde1dd;
+  --line-strong: #c6ccc6;
+
+  --text: #1b2420;
+  --muted: #4d5a52;
+  --faint: #5f6b63;
+
+  /* Sage and pink as fills, with the ink that is written on them... */
+  --sage: #b5cbb1;
+  --sage-deep: #a3bd9e;
+  --sage-ink: #142019;
+  --pink: #f1c6d0;
+  --pink-deep: #e7aebc;
+  --pink-ink: #2b161c;
+
+  /* ...and as colours for text on the light surfaces. */
+  --sage-text: #3a6344;
+  --sage-wash: rgb(92 138 100 / 12%);
+  --sage-line: rgb(58 99 68 / 42%);
+  --pink-text: #9c3854;
+  --pink-wash: rgb(214 110 138 / 12%);
+  --pink-line: rgb(156 56 84 / 36%);
+  --sand: #765300;
+  --sand-wash: rgb(200 160 40 / 14%);
+  --sand-line: rgb(118 83 0 / 40%);
+  --coral: #ac3327;
+  --coral-wash: rgb(172 51 39 / 8%);
+  --coral-line: rgb(172 51 39 / 40%);
+
+  /* The two dark places, and what is written on them. */
+  --dark: #1d2b24;
+  --dark-top: #293c32;
+  --on-dark: #e8ede7;
+  --on-dark-muted: #a9b6ae;
+  --on-dark-coral: #f3a79d;
+
+  --sans: "Roboto", "Helvetica Neue", Arial, system-ui, sans-serif;
+  --mono: "Roboto Mono", ui-monospace, Monaco, Menlo, Consolas, monospace;
+
+  --rail-width: 272px;
+  --column: 1120px;           /* the widest the main column gets */
+  --gutter: 48px;             /* the space beside the main column */
+  --radius: 12px;
+  --radius-small: 8px;
+}
+
+/* Once the main column is at its widest it sits in the middle of the space
+   beside the rail, and the header lines up with it: the gutter grows by half
+   of the room that is left. 100cqw is the width of the page (the body). */
+@supports (width: 1cqw) {
+  body[data-mode] { container-type: inline-size; }
+  :root { --gutter: max(48px, calc((100cqw - var(--rail-width) - var(--column)) / 2)); }
+}
+
+/* ------------------------------------------------------------ elements */
+
+* { box-sizing: border-box; }
+
+html { background: var(--bg); }
+
+body {
+  margin: 0;
+  color: var(--text);
+  font: 15px/1.6 var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, p { margin: 0; }
+
+::selection { background: var(--sage); }
+
+a { color: var(--sage-text); text-underline-offset: 3px; }
+a:hover { color: var(--pink-text); }
+
+:focus-visible { outline: 2px solid var(--sage-text); outline-offset: 2px; }
+
+/* The small upper-case labels that name things without raising their voice. */
+.crumbs, .eyebrow, .pill, .chip, .services::before, .sidebar-head h2, th, .size, .hero-foot, .or,
+.workspace-head .meta, .pane-head label, .pane-head h3, .status-key {
+  font: 500 10.5px/1.5 var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+/* Headings are set in the monospaced face, tight. */
+.page-title, .hero-title, .auth-card h1, dialog h2, .brand-name, #collection-title {
+  font-family: var(--mono);
+  font-weight: 500;
+  letter-spacing: -0.035em;
+}
+
+.hint, .meta, .record-meta { color: var(--muted); font-size: 12.5px; font-weight: 400; }
+.empty { color: var(--muted); font-size: 13px; margin: 14px 2px; }
+
+button {
+  font: 500 13.5px/1.3 var(--sans);
+  color: var(--text);
+  background: var(--field);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-small);
+  padding: 9px 16px;
+  cursor: pointer;
+}
+@media (prefers-reduced-motion: no-preference) {
+  button, .guest-link { transition: background 0.15s, border-color 0.15s, color 0.15s; }
+}
+button:hover:not(:disabled) { background: var(--rail); border-color: var(--sage-line); }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+button.primary { background: var(--sage); border-color: var(--sage); color: var(--sage-ink); }
+button.primary:hover:not(:disabled) { background: var(--sage-deep); border-color: var(--sage-deep); }
+
+/* Running a program is the one pink button on a page. */
+#program-run, #collection-run { background: var(--pink); border-color: var(--pink); color: var(--pink-ink); }
+.services-group { display: inline-flex; flex-wrap: wrap; gap: 10px; margin: 0 6px; }
+#program-run:hover:not(:disabled), #collection-run:hover:not(:disabled) {
+  background: var(--pink-deep);
+  border-color: var(--pink-deep);
+}
+#program-run::before, #collection-run::before { content: "▶"; font-size: 0.7em; margin-right: 8px; }
+
+button.danger { color: var(--coral); border-color: var(--coral-line); }
+button.danger:hover:not(:disabled) { background: var(--coral-wash); border-color: var(--coral); }
+
+button.wide { width: 100%; }
+button.link { border: none; border-radius: 4px; padding: 0; background: none; color: var(--sage-text); }
+button.link:hover:not(:disabled) { background: none; color: var(--pink-text); }
+
+label { display: block; margin: 18px 0 7px; font-size: 12.5px; font-weight: 500; color: var(--muted); }
+label.check { display: flex; align-items: center; gap: 8px; font-weight: 400; }
+
+input, select, textarea {
+  width: 100%;
+  font: inherit;
+  color: var(--text);
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  padding: 10px 13px;
+}
+input[type="checkbox"] { width: auto; accent-color: var(--sage-text); }
+input:focus, select:focus, textarea:focus {
+  outline: none;
+  border-color: var(--sage-text);
+  box-shadow: 0 0 0 3px var(--sage-wash);
+}
+input[readonly] { color: var(--muted); background: var(--rail); }
+
+textarea, pre, .source { font-family: var(--mono); font-size: 13px; line-height: 1.7; }
+textarea { display: block; resize: vertical; tab-size: 2; }
+pre { margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 18px; }
+
+.badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 500; }
+.badge.unsaved { color: var(--pink-text); background: var(--pink-wash); border: 1px solid var(--pink-line); }
+.badge.changed { color: var(--muted); border: 1px solid var(--line-strong); }
+
+.message {
+  padding: 12px 18px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-small);
+  background: var(--raised);
+  font-size: 13.5px;
+}
+.message.success { border-color: var(--sage-line); background: var(--sage-wash); color: var(--sage-text); }
+.message.error { border-color: var(--coral-line); background: var(--coral-wash); color: var(--coral); }
+.message a { color: inherit; }
+
+.form-error {
+  margin-top: 14px;
+  padding: 10px 13px;
+  border: 1px solid var(--coral-line);
+  border-radius: var(--radius-small);
+  background: var(--coral-wash);
+  color: var(--coral);
+  font-size: 13px;
+}
+
+/* ------------------------------------------------------- the studio page */
+
+body[data-mode] {
+  display: grid;
+  /* The rail, then the main area. The main area has two columns only for the
+     header: the tabs take what they need and the account takes the rest. */
+  grid-template-columns: var(--rail-width) auto minmax(0, 1fr);
+  grid-template-rows: auto auto auto 1fr auto;
+  min-height: 100vh;
+  /* The rail is painted here, so it is there even in a view with nothing in it. */
+  background:
+    linear-gradient(var(--line), var(--line)) calc(var(--rail-width) - 1px) 0 / 1px 100% no-repeat,
+    linear-gradient(to right, var(--rail) var(--rail-width), var(--bg) var(--rail-width));
+}
+
+.top, body[data-mode] > main, .view { display: contents; }
+
+/* Row 1: the status strip, dark. */
+.services {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px 26px;
+  padding: 9px 24px;
+  background: var(--dark);
+}
+.services::before { content: "LAMBDA-studio"; color: var(--sage); }
+.chip { display: inline-flex; align-items: center; gap: 8px; color: var(--on-dark-muted); }
+.chip::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--on-dark-muted); }
+.chip.ok::before { background: var(--sage); }
+.chip.bad { color: var(--on-dark-coral); }
+.chip.bad::before { background: var(--on-dark-coral); }
+
+/* Row 2: the mark, the two sections, the account. */
+.top .brand {
+  grid-column: 1;
+  grid-row: 2;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-height: 80px;
+  padding: 16px 24px;
+  background: var(--bar);
+  border-bottom: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+}
+.brand-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: var(--sage);
+  color: var(--sage-ink);
+  font: 600 21px/1 var(--mono);
+}
+.brand-text { display: flex; flex-direction: column; line-height: 1.3; }
+.brand-name { font-size: 15px; }
+.brand-tag { font-size: 11.5px; color: var(--muted); }
+
+.tabs {
+  grid-column: 2;
+  grid-row: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px 0 var(--gutter);
+  background: var(--bar);
+  border-bottom: 1px solid var(--line);
+}
+.tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  padding: 7px 18px 7px 8px;
+  border-color: transparent;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  text-align: left;
+}
+.tabs button[aria-selected="true"] { background: var(--sage-wash); border-color: var(--sage-line); color: var(--text); }
+.tab-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--sage-text);
+  font-size: 13px;
+}
+.tabs button[aria-selected="true"] .tab-icon { background: var(--sage); color: var(--sage-ink); }
+.tab-text { display: flex; flex-direction: column; line-height: 1.3; }
+.tab-title { font-size: 13.5px; font-weight: 500; }
+.tab-hint { font-size: 11px; font-weight: 400; color: var(--faint); }
+.tabs button[aria-selected="true"] .tab-hint { color: var(--muted); }
+
+.account {
+  grid-column: 3;
+  grid-row: 2;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;            /* in a narrow window its buttons move to a second line */
+  justify-content: flex-end;
+  align-items: center;
+  align-content: center;
+  gap: 10px;
+  padding: 12px var(--gutter) 12px 0;
+  background: var(--bar);
+  border-bottom: 1px solid var(--line);
+}
+#account-status { font-size: 13px; color: var(--muted); margin-right: 6px; overflow-wrap: anywhere; }
+.avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--pink-wash);
+  border: 1px solid var(--pink-line);
+  color: var(--pink-text);
+  font: 600 13px/1 var(--mono);
+}
+.account button { font-size: 12.5px; padding: 7px 14px; }
+.account a { font-size: 12.5px; font-weight: 500; color: var(--muted); text-decoration: none; padding: 6px 4px; }
+.account a:hover { color: var(--sage-text); }
+
+/* The rail: what is saved. */
+.sidebar {
+  grid-column: 1;
+  grid-row: 3 / 6;
+  min-width: 0;
+  padding: 32px 20px 40px;
+  background: var(--rail);
+  border-right: 1px solid var(--line);
+}
+.sidebar-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 16px; }
+.sidebar-head button { font-size: 11.5px; padding: 5px 11px; }
+.sidebar label:first-child { margin-top: 0; }
+.program-fields { margin-bottom: 16px; }
+#program-new + .sidebar-head { margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--line); }
+.sidebar form .wide { margin-top: 16px; }
+
+.record-list { list-style: none; margin: 20px 0 0; padding: 0; display: grid; gap: 10px; }
+button.record {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 2px 12px;
+  width: 100%;
+  padding: 11px 13px 11px 11px;
+  border-color: transparent;
+  border-radius: var(--radius-small);
+  background: none;
+  text-align: left;
+}
+button.record:hover:not(:disabled) { background: var(--field); border-color: var(--line); }
+button.record::before {
+  content: "λ";
+  grid-row: 1 / 3;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: var(--sage-wash);
+  color: var(--sage-text);
+  font: 500 15px/1 var(--mono);
+}
+#collection-list button.record::before { content: "✓"; background: var(--pink-wash); color: var(--pink-text); font-size: 13px; }
+button.record.current { border-color: var(--sage-line); background: var(--field); }
+.record-name, .record-meta { grid-column: 2; }
+.record-name { font-size: 13.5px; font-weight: 500; overflow-wrap: anywhere; }
+
+/* The main column: the message, the work, and under it the notes. */
+body[data-mode] > .banner,
+body[data-mode] > .message,
+.workspace,
+.view > .guest-only {
+  grid-column: 2 / -1;
+  justify-self: center;
+  width: min(100% - 96px, var(--column));
+}
+
+body[data-mode] > .message { grid-row: 3; margin-top: 28px; }
+
+.workspace { grid-row: 4; min-width: 0; padding: 44px 0 28px; }
+.workspace > .empty {
+  margin: 0;
+  padding: 44px 18px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius);
+  text-align: center;
+}
+
+/* The notes about how work is kept: quiet, at the foot of the page. */
+.banner {
+  grid-row: 5;
+  margin: 0 0 48px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.banner strong { color: var(--text); font-weight: 500; }
+
+.page-head { margin-bottom: 30px; }
+.page-title { margin-top: 10px; font-size: 30px; line-height: 1.15; }
+.page-lead { margin-top: 8px; color: var(--muted); }
+
+/* ---------------------------------------------------------------- cards */
+
+.card, .box, .kept, .view > .guest-only {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.card { margin-top: 24px; overflow: hidden; }
+.box { margin-top: 24px; padding: 22px 24px; }
+.view > .guest-only { grid-row: 4; align-self: start; margin-top: 44px; padding: 28px; }
+
+.card > .workspace-head, .card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 17px 24px;
+  border-bottom: 1px solid var(--line);
+}
+/* Three small dots, in the look's three colours. */
+.card > .workspace-head::before, .card-head::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-right: 30px;
+  border-radius: 50%;
+  background: var(--pink-deep);
+  box-shadow: 14px 0 0 #e3cf8f, 28px 0 0 var(--sage-deep);
+}
+.card h2, .card h3 { font-size: 15px; font-weight: 500; }
+.workspace-head .meta { margin-left: auto; }
+
+.card-body { padding: 8px 24px 26px; }
+.card > .actions { justify-content: flex-end; margin-top: 0; padding: 16px 24px; border-top: 1px solid var(--line); }
+
+/* The program card: the two panes, and at their right the buttons in one
+   column, so that they keep their place however narrow the window is. */
+.editor-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.editor-card > * { grid-column: 1 / -1; }
+.editor-card > .panes { grid-column: 1; border-top: 0; }
+.editor-card > .actions {
+  grid-column: 2;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 20px;
+  border-top: 0;
+  border-left: 1px solid var(--line);
+}
+.editor-card > .actions button { width: 100%; text-align: center; }
+.editor-card .services-group { flex-direction: column; margin: 10px 0; padding: 14px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+#program-delete { margin-top: auto; }
+
+/* The program: its name and description, then two panes of one height.
+   The panes are white, a step lighter than the card around them. */
+.fields { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 0 24px; }
+.field { min-width: 0; }
+
+.panes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); border-top: 1px solid var(--line); }
+.pane { display: flex; flex-direction: column; min-width: 0; background: var(--field); }
+.pane + .pane { border-left: 1px solid var(--line); }
+.pane-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--line);
+}
+.pane .pane-head label, .pane .pane-head h3 { margin: 0; font-size: 10.5px; font-weight: 500; }
+.pane-head { flex-wrap: wrap; padding-top: 6px; padding-bottom: 6px; }
+.size { white-space: nowrap; }
+#program-source {
+  flex: 1;
+  min-height: 400px;
+  padding: 20px 24px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+#program-source:focus { box-shadow: inset 0 0 0 2px var(--sage-line); }
+
+/* The status line: how the last run went, and the error code it gave. */
+.statusbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 32px;
+  padding: 12px 24px;
+  border-top: 1px solid var(--line);
+  background: var(--rail);
+  color: var(--text);
+  font: 500 12px/1.5 var(--mono);
+}
+.status-key { margin-right: 10px; }
+#run-status::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--line-strong);
+}
+.statusbar.busy #run-status::before { background: var(--sand); }
+.statusbar.ok #run-status { color: var(--sage-text); }
+.statusbar.ok #run-status::before { background: var(--sage-text); }
+.statusbar.bad #run-status, .statusbar.bad #run-code { color: var(--coral); }
+.statusbar.bad #run-status::before { background: var(--coral); }
+
+.card > .conflict, .card > .kept { margin: 20px 24px; }
+.conflict {
+  margin: 20px 0 0;
+  padding: 14px 16px;
+  border: 1px solid var(--sand-line);
+  border-radius: var(--radius-small);
+  background: var(--sand-wash);
+  color: var(--sand);
+  font-size: 13.5px;
+}
+.kept { padding: 12px 16px; }
+.kept summary, .box > summary { cursor: pointer; font-size: 13.5px; font-weight: 500; }
+.source, .kept pre {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  background: var(--field);
+}
+
+.output {
+  flex: 1;
+  max-height: 70vh;           /* a long answer scrolls inside its pane */
+  margin: 0;
+  padding: 20px 24px;
+  overflow: auto;
+  font-size: 13.5px;
+}
+.output.ok { color: var(--sage-text); }
+.output.bad { color: var(--coral); }
+.output-empty { margin: auto; padding: 28px 24px 30px; text-align: center; color: var(--muted); font-size: 13px; }
+.output-empty::before {
+  content: "λ → value : type";
+  display: block;
+  width: max-content;
+  margin: 0 auto 14px;
+  padding: 7px 13px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  background: var(--rail);
+  color: var(--sage-text);
+  font: 500 12.5px/1.4 var(--mono);
+}
+.output:not([hidden]) + .output-empty { display: none; }
+
+/* ---------------------------------------------------- test collections */
+
+#collection-detail > .workspace-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 14px; }
+#collection-title { font-size: 21px; }
+#collection-detail > .workspace-head .meta { margin-left: 0; }
+.workspace h3 { margin: 36px 0 14px; font-size: 15px; font-weight: 500; }
+.box h3, .card-head h3 { margin: 0; }
+.box > .workspace-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.label-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+
+.case-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.case-list li {
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  background: var(--panel);
+}
+.case-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.case-head strong { margin-right: auto; font-size: 13.5px; font-weight: 500; overflow-wrap: anywhere; }
+.case-head button { padding: 4px 12px; font-size: 12px; }
+
+.summary { margin-bottom: 12px; font-weight: 500; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { padding: 10px 12px; text-align: left; }
+td { padding: 12px; border-top: 1px solid var(--line); vertical-align: top; }
+td.actual { font-family: var(--mono); overflow-wrap: anywhere; }
+td.pass { color: var(--sage-text); font-weight: 700; }
+td.fail { color: var(--coral); font-weight: 700; }
+td details summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+
+/* -------------------------------------------------------------- dialogs */
+
+dialog {
+  width: min(460px, calc(100vw - 32px));
+  padding: 32px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--raised);
+  color: var(--text);
+  box-shadow: 0 30px 80px rgb(20 32 25 / 22%);
+}
+dialog::backdrop { background: rgb(20 32 25 / 45%); backdrop-filter: blur(3px); }
+dialog h2 { margin-bottom: 8px; font-size: 21px; }
+dialog .actions { margin-top: 22px; }
+dialog .actions + .hint, dialog form > .hint:last-child { margin-top: 18px; }
+
+/* --------------------------------------- the portal and the register page */
+
+.auth-page {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: 40px 16px;
+}
+.auth-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  width: min(1080px, 100%);
+  border-radius: 20px;
+  overflow: hidden;
+  background: var(--field);
+  box-shadow: 0 30px 80px rgb(20 32 25 / 14%);
+}
+
+.hero {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 72px;
+  padding: 44px 48px;
+  overflow: hidden;
+  background: linear-gradient(165deg, var(--dark-top) 0%, var(--dark) 58%);
+  color: var(--on-dark);
+}
+/* A wide ring, the only decoration on the page. */
+.hero::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  right: -210px;
+  width: 480px;
+  height: 480px;
+  border: 46px solid rgb(181 203 177 / 7%);
+  border-radius: 50%;
+  outline: 1px solid rgb(181 203 177 / 12%);
+  transform: translateY(-50%);
+}
+.hero .brand { display: inline-flex; align-items: center; gap: 13px; color: inherit; text-decoration: none; }
+.hero .brand-tag, .hero .eyebrow, .hero-foot, .hero-lead { color: var(--on-dark-muted); }
+
+.eyebrow { display: flex; align-items: center; gap: 8px; }
+.eyebrow::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--sage); }
+.pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--sage-text); }
+.hero-title { margin-top: 18px; font-size: clamp(27px, 3.1vw, 37px); line-height: 1.16; }
+.hero-title .accent { display: block; color: var(--pink); }
+.hero-lead { margin-top: 20px; max-width: 36ch; }
+.hero-foot .accent { color: var(--pink); font-size: 14px; }
+
+.auth-panel { display: flex; flex-direction: column; min-width: 0; padding: 44px 56px 36px; }
+.pill {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.auth-card { margin-top: 30px; }
+.auth-card h1 { font-size: 27px; line-height: 1.2; }
+.lead { margin-top: 8px; color: var(--muted); font-size: 14px; }
+.auth-card form {
+  margin-top: 24px;
+  padding: 8px 24px 26px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+.auth-card form .hint { margin-top: 8px; }
+.auth-card .actions { margin-top: 20px; }
+.auth-card .actions .primary { width: 100%; padding: 11px 16px; }
+.auth-card > .hint { margin-top: 18px; text-align: center; }
+.auth-card .message { margin-top: 18px; }
+.auth-card .message p + p { margin-top: 8px; }
+
+.or { display: flex; align-items: center; gap: 12px; margin: 26px 0 16px; }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.guest-link {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 13px 18px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-small);
+  color: var(--text);
+  font-weight: 500;
+  text-decoration: none;
+}
+.guest-link:hover { border-color: var(--sage-line); background: var(--sage-wash); color: var(--text); }
+.guest-hint { margin-top: 10px; text-align: center; }
+.tiers { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 24px; margin-top: 22px; }
+.tiers h2 { font: 500 10.5px/1.5 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--faint); }
+.tiers ul { margin: 8px 0 0; padding-left: 16px; color: var(--muted); font-size: 12.5px; }
+.tiers li + li { margin-top: 4px; }
+.auth-note { margin-top: 30px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--faint); font-size: 12px; }
+.auth-note p + p { margin-top: 8px; }
+.auth-note strong { color: var(--muted); font-weight: 500; }
+
+/* ------------------------------------------------------- smaller windows */
+
+@media (max-width: 1240px) {
+  .tab-hint { display: none; }
+  .tabs button { padding-right: 16px; }
+  :root { --gutter: 32px; }
+  body[data-mode] > .banner, body[data-mode] > .message, .workspace, .view > .guest-only { width: calc(100% - 64px); }
+}
+
+@media (max-width: 700px) {
+  /* Too narrow for two panes of code: the output goes under the source. */
+  .panes { grid-template-columns: minmax(0, 1fr); }
+  .pane + .pane { border-left: 0; border-top: 1px solid var(--line); }
+  #program-source { min-height: 280px; }
+  /* And for a column of buttons: they go under the panes, in rows. */
+  .editor-card { grid-template-columns: minmax(0, 1fr); }
+  .editor-card > .actions { grid-column: 1; flex-direction: row; flex-wrap: wrap; border-left: 0; border-top: 1px solid var(--line); }
+  .editor-card > .actions button { width: auto; }
+  .editor-card .services-group { flex-direction: row; margin: 0; padding: 0; border: 0; }
+  #program-delete { margin-top: 0; }
+}
+
+@media (max-width: 900px) {
+  /* One column. The pieces keep their order on the page, except that the
+     status strip stays on top and the notes go to the foot. */
+  body[data-mode] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    background: var(--bg);
+  }
+  .services, .top .brand, .account, .tabs, .sidebar, .workspace,
+  body[data-mode] > .banner, body[data-mode] > .message, .view > .guest-only {
+    grid-column: 1;
+    grid-row: auto;
+  }
+  .services { order: -1; }
+  .tabs { order: 1; }
+  .sidebar, .workspace, body[data-mode] > .message, .view > .guest-only { order: 2; }
+  body[data-mode] > .banner { order: 3; }
+  :root { --gutter: 18px; }
+  .top .brand { min-height: 0; border-right: 0; border-bottom: 0; padding: 16px var(--gutter) 6px; }
+  .account { justify-content: flex-start; padding: 6px var(--gutter) 14px; border-bottom: 0; }
+  .tabs { padding: 10px var(--gutter); overflow-x: auto; border-top: 1px solid var(--line); }
+  .tabs button { flex: none; }
+  .sidebar { padding: 22px var(--gutter); border-right: 0; border-bottom: 1px solid var(--line); }
+  body[data-mode] > .banner, body[data-mode] > .message, .workspace, .view > .guest-only {
+    width: auto;
+    justify-self: stretch;
+    margin-left: var(--gutter);
+    margin-right: var(--gutter);
+  }
+  body[data-mode] > .message { margin-top: 18px; }
+  .workspace { padding-top: 26px; }
+  .page-title { font-size: 24px; }
+  .fields { grid-template-columns: minmax(0, 1fr); }
+  .card-body, .box { padding-left: 18px; padding-right: 18px; }
+
+  .auth-page { padding: 16px 12px; }
+  .auth-shell { grid-template-columns: minmax(0, 1fr); }
+  .hero { gap: 32px; padding: 30px 26px; }
+  .hero::before { top: 40%; }
+  .auth-panel { padding: 30px 24px; }
+}
+
+@media (max-width: 520px) {
+  .hero-foot { display: none; }
+}

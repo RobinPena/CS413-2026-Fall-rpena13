@@ -1,0 +1,11 @@
+/* LAMBDA-studio: the rules every look shares.
+
+   These decide what is shown, not how it looks, so no look can change them:
+   an element with the hidden attribute is never displayed, and content meant
+   for a signed-in user or for a guest is displayed only in that mode (main.js
+   sets the mode on <body>). The looks themselves are in looks/, and the
+   server sends one of them as /studio/look.css. */
+
+[hidden] { display: none !important; }
+body:not([data-mode="user"]) .account-only { display: none !important; }
+body:not([data-mode="guest"]) .guest-only { display: none !important; }
