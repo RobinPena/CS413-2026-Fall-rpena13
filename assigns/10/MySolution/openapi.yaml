@@ -1,0 +1,636 @@
+openapi: 3.1.0
+info:
+  title: LAMBDA-studio REST API
+  version: "1.0"
+  summary: Accounts, sessions and each account's library of LAMBDA programs and test collections.
+  description: |
+    The contract in prose, with every rule this file cannot express (byte
+    limits, name trimming, uniqueness, the order of checks, throttling), is
+    API.md. Where the two differ, API.md wins. Body schemas are in
+    api.schema.json and are referenced from here.
+
+    Sessions. Sign-in sets an HttpOnly, SameSite=Strict session cookie. The
+    identifier is never in a body or a URL. A session ends after 10 minutes
+    without a request, 12 hours after sign-in, at sign-out, at a password
+    change and when the application restarts.
+
+    CSRF. Every POST, PUT and DELETE must carry an Origin header equal to
+    this site's origin and an X-CSRF-Token header holding the caller's
+    current token: 43 characters from A-Z a-z 0-9 _ -, with no prefix. Tokens
+    come from GET /auth/csrf, and from the body of a sign-in or password
+    change.
+
+    Ownership. The owner of a record is the account of the session. No
+    request can name an owner. Another account's record answers exactly as a
+    missing one, 404 record_not_found.
+
+    Storage. Accounts and records are in a SQLite database and survive a
+    restart or crash. Sessions, tokens, throttle counters and list cursors
+    are in memory and do not.
+
+    LAMBDA3. POST /rpc is a separate, public JSON-RPC 2.0 service (Assign07),
+    not part of this API. Its methods, schemas, limits and examples are in
+    Assig07/RPC.md and Assig07/rpc.schema.json. See the externalDocs entry
+    and API.md section 13 for the allowances of guests and signed-in users.
+externalDocs:
+  description: The LAMBDA3 JSON-RPC service at POST /rpc (Assig07/RPC.md)
+  url: Assig07/RPC.md
+servers:
+  - url: http://127.0.0.1:8010/api/v1
+    description: The local application with its default options
+tags:
+  - name: service
+  - name: accounts
+    description: Registration, sign-in, sessions and CSRF tokens (API.md section 11)
+  - name: programs
+  - name: collections
+  - name: cases
+    description: Ordered test cases inside a collection. Every case mutation returns the whole collection.
+
+paths:
+  /health:
+    get:
+      tags: [service]
+      summary: Health status and API version
+      operationId: getHealth
+      security: []
+      responses:
+        "200":
+          description: The service is running.
+          content:
+            application/json:
+              schema: { $ref: "api.schema.json#/$defs/Health" }
+
+  /auth/csrf:
+    get:
+      tags: [accounts]
+      summary: Get a CSRF token
+      description: |
+        Public. With a live session the token is bound to that session.
+        Without one it is bound to an anonymous context, started here if the
+        caller has none and named in the HttpOnly cookie lambda_studio_csrf
+        (15 minutes). Each call replaces the context's earlier token. A
+        request whose Origin names another site gets 403.
+      operationId: getCsrfToken
+      security: []
+      responses:
+        "200":
+          description: A token for the caller's context.
+          headers:
+            Set-Cookie:
+              description: The anonymous CSRF context, when one was started. HttpOnly, SameSite=Strict, Path=/.
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: "api.schema.json#/$defs/CsrfGrant" }
+        "403": { $ref: "#/components/responses/CsrfFailed" }
+
+  /auth/register:
+    post:
+      tags: [accounts]
+      summary: Create an account
+      description: |
+        Before sign-in. Needs Origin and the anonymous CSRF token. The answer
+        is the same whether or not the username was free. Username: 3 to 32
+        characters of A-Z a-z 0-9 _ -, unique without regard to case.
+        Password: 15 to 256 characters after NFC normalization, not on the
+        blocklist.
+      operationId: register
+      security:
+        - csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "api.schema.json#/$defs/CredentialsInput" }
+            example: { username: "Ada", password: "<a password of at least 15 characters>" }
+      responses:
+        "200":
+          description: Registration received.
+          content:
+            application/json:
+              schema: { $ref: "api.schema.json#/$defs/RegistrationReceived" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "403": { $ref: "#/components/responses/CsrfFailed" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /auth/login:
+    post:
+      tags: [accounts]
+      summary: Sign in
+      description: |
+        Before sign-in. Needs Origin and the caller's current CSRF token.
+        Starts a new session, ends the one the request carried and sets the
+        session cookie. An unknown username and a wrong password get the same
+        401.
+      operationId: signIn
+      security:
+        - csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "api.schema.json#/$defs/CredentialsInput" }
+            example: { username: "ada", password: "<the password>" }
+      responses:
+        "200":
+          description: Signed in. The body carries the new session's CSRF token.
+          headers:
+            Set-Cookie:
+              description: lambda_studio_session (or __Host-lambda_studio_session over HTTPS). HttpOnly, SameSite=Strict, Path=/, Max-Age=600 and Secure over HTTPS.
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: "api.schema.json#/$defs/SignedIn" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/InvalidCredentials" }
+        "403": { $ref: "#/components/responses/CsrfFailed" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /auth/logout:
+    post:
+      tags: [accounts]
+      summary: Sign out
+      description: Ends the session on the server and clears the cookie.
+      operationId: signOut
+      responses:
+        "204":
+          description: Signed out.
+          headers:
+            Set-Cookie:
+              description: Clears the session cookie.
+              schema: { type: string }
+        "401": { $ref: "#/components/responses/AuthenticationRequired" }
+        "403": { $ref: "#/components/responses/CsrfFailed" }
+
+  /auth/me:
+    get:
+      tags: [accounts]
+      summary: The signed-in account
+      description: The public account ID and username only.
+      operationId: getCurrentAccount
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: The account of the session.
+          content:
+            application/json:
+              schema: { $ref: "api.schema.json#/$defs/AccountResponse" }
+        "401": { $ref: "#/components/responses/AuthenticationRequired" }
+
+  /auth/password:
+    put:
+      tags: [accounts]
+      summary: Change the password
+      description: |
+        Verifies current_password, stores a new verifier, ends every session
+        of the account and starts a fresh one for the caller with a new
+        cookie and a new CSRF token.
+      operationId: changePassword
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "api.schema.json#/$defs/PasswordChangeInput" }
+            example: { current_password: "<the current password>", new_password: "<a new password of at least 15 characters>" }
+      responses:
+        "200":
+          description: Changed. The body carries the new session's CSRF token.
+          headers:
+            Set-Cookie:
+              description: The new session cookie.
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: "api.schema.json#/$defs/SignedIn" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/AuthenticationRequired" }
+        "403": { $ref: "#/components/responses/CsrfFailed" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /programs:
+    post:
+      tags: [programs]
+      summary: Create a program
+      operationId: createProgram
+      requestBody: { $ref: "#/components/requestBodies/Program" }
+      responses:
+        "201":
+          description: Created, at revision 1.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Location: { $ref: "#/components/headers/Location" }
+          content:
+            application/json:
+              schema: { $ref: "api.schema.json#/$defs/ProgramResponse" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/AuthenticationRequired" }
+        "403": { $ref: "#/components/responses/CsrfFailed" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+    get:
+      tags: [programs]
+      summary: List the account's programs
+      description: Oldest first. The first page captures a snapshot that belongs to the account. Later pages read it through next_cursor.
+      operationId: listPrograms
+      security:
+        - sessionCookie: []
+      parameters:
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Cursor" }
+      responses:
+        "200":
+          description: A page of full program records.
+          content:
+            application/json:
+              schema: { $ref: "api.schema.json#/$defs/ProgramPage" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/AuthenticationRequired" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /programs/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [programs]
+      summary: Get one of the account's programs
+      operationId: getProgram
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: The program.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "api.schema.json#/$defs/ProgramResponse" }
+        "401": { $ref: "#/components/responses/AuthenticationRequired" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [programs]
+      summary: Replace a program's name, source and description
+      operationId: updateProgram
+      parameters:
+        - { $ref: "#/components/parameters/IfMatch" }
+      requestBody: { $ref: "#/components/requestBodies/Program" }
+      responses:
+        "200":
+          description: Updated. The revision grew by exactly 1.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "api.schema.json#/$defs/ProgramResponse" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/AuthenticationRequired" }
+        "403": { $ref: "#/components/responses/CsrfFailed" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "428": { $ref: "#/components/responses/PreconditionRequired" }
+    delete:
+      tags: [programs]
+      summary: Delete a program
+      operationId: deleteProgram
+      parameters:
+        - { $ref: "#/components/parameters/IfMatch" }
+      responses:
+        "204": { description: Deleted. }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/AuthenticationRequired" }
+        "403": { $ref: "#/components/responses/CsrfFailed" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "428": { $ref: "#/components/responses/PreconditionRequired" }
+
+  /collections:
+    post:
+      tags: [collections]
+      summary: Create an empty test collection
+      operationId: createCollection
+      requestBody: { $ref: "#/components/requestBodies/Collection" }
+      responses:
+        "201":
+          description: Created, at revision 1, with no cases.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Location: { $ref: "#/components/headers/Location" }
+          content:
+            application/json:
+              schema: { $ref: "api.schema.json#/$defs/CollectionResponse" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/AuthenticationRequired" }
+        "403": { $ref: "#/components/responses/CsrfFailed" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+    get:
+      tags: [collections]
+      summary: List the account's collections, each with its ordered cases
+      operationId: listCollections
+      security:
+        - sessionCookie: []
+      parameters:
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Cursor" }
+      responses:
+        "200":
+          description: A page of full collection records.
+          content:
+            application/json:
+              schema: { $ref: "api.schema.json#/$defs/CollectionPage" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/AuthenticationRequired" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /collections/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [collections]
+      summary: Get one of the account's collections
+      operationId: getCollection
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: The collection with its ordered cases.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "api.schema.json#/$defs/CollectionResponse" }
+        "401": { $ref: "#/components/responses/AuthenticationRequired" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [collections]
+      summary: Replace a collection's name and description
+      description: Cases and their order are left unchanged.
+      operationId: updateCollection
+      parameters:
+        - { $ref: "#/components/parameters/IfMatch" }
+      requestBody: { $ref: "#/components/requestBodies/Collection" }
+      responses:
+        "200":
+          description: Updated. The revision grew by exactly 1.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "api.schema.json#/$defs/CollectionResponse" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/AuthenticationRequired" }
+        "403": { $ref: "#/components/responses/CsrfFailed" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "428": { $ref: "#/components/responses/PreconditionRequired" }
+    delete:
+      tags: [collections]
+      summary: Delete a collection and its cases
+      operationId: deleteCollection
+      parameters:
+        - { $ref: "#/components/parameters/IfMatch" }
+      responses:
+        "204": { description: Deleted. }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/AuthenticationRequired" }
+        "403": { $ref: "#/components/responses/CsrfFailed" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "428": { $ref: "#/components/responses/PreconditionRequired" }
+
+  /collections/{id}/cases:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [cases]
+      summary: Append a case to a collection
+      description: If-Match is the collection's current ETag. The answer is the whole collection at its new revision.
+      operationId: addCase
+      parameters:
+        - { $ref: "#/components/parameters/IfMatch" }
+      requestBody: { $ref: "#/components/requestBodies/Case" }
+      responses:
+        "201":
+          description: Appended.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "api.schema.json#/$defs/CollectionResponse" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/AuthenticationRequired" }
+        "403": { $ref: "#/components/responses/CsrfFailed" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "428": { $ref: "#/components/responses/PreconditionRequired" }
+
+  /collections/{id}/cases/{case_id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+      - name: case_id
+        in: path
+        required: true
+        description: The case's opaque ID, unique within its collection.
+        schema: { type: string }
+    put:
+      tags: [cases]
+      summary: Replace a case in place
+      description: The case keeps its ID and its position.
+      operationId: updateCase
+      parameters:
+        - { $ref: "#/components/parameters/IfMatch" }
+      requestBody: { $ref: "#/components/requestBodies/Case" }
+      responses:
+        "200":
+          description: Updated. The collection's revision grew by exactly 1.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "api.schema.json#/$defs/CollectionResponse" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/AuthenticationRequired" }
+        "403": { $ref: "#/components/responses/CsrfFailed" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "428": { $ref: "#/components/responses/PreconditionRequired" }
+    delete:
+      tags: [cases]
+      summary: Remove a case, keeping the order of the rest
+      operationId: deleteCase
+      parameters:
+        - { $ref: "#/components/parameters/IfMatch" }
+      responses:
+        "200":
+          description: Removed. The answer is the collection at its new revision.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "api.schema.json#/$defs/CollectionResponse" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/AuthenticationRequired" }
+        "403": { $ref: "#/components/responses/CsrfFailed" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "428": { $ref: "#/components/responses/PreconditionRequired" }
+
+# Unless an operation says otherwise it needs a session, and, being a POST,
+# PUT or DELETE, the CSRF token of that session and this site's Origin.
+security:
+  - sessionCookie: []
+    csrfToken: []
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: lambda_studio_session
+      description: |
+        The opaque session identifier, set by sign-in in an HttpOnly cookie.
+        Over HTTPS the cookie is named __Host-lambda_studio_session and is
+        Secure. Clients never read it or send it any other way. This is not a
+        bearer token.
+    csrfToken:
+      type: apiKey
+      in: header
+      name: X-CSRF-Token
+      description: |
+        The caller's current CSRF token, exactly as issued (43 characters, no
+        prefix), together with an Origin header equal to this site's origin.
+        Before sign-in it belongs to the anonymous context named by the
+        lambda_studio_csrf cookie.
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      description: A record's opaque ID. An ID that names none of the caller's records is 404.
+      schema: { type: string }
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: The record's current ETag, such as "3". Missing is 428. Stale is 409 revision_conflict.
+      schema: { type: string, pattern: '^"[1-9][0-9]*"$' }
+    Limit:
+      name: limit
+      in: query
+      description: Page size.
+      schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+    Cursor:
+      name: cursor
+      in: query
+      description: A next_cursor value from an earlier page of the same list and the same account. It expires 600 seconds after its last use and does not survive a restart.
+      schema: { type: string }
+
+  headers:
+    ETag:
+      description: The record's revision as a strong entity tag, such as "3".
+      schema: { type: string }
+    Location:
+      description: The path of the new record.
+      schema: { type: string }
+
+  requestBodies:
+    Program:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "api.schema.json#/$defs/ProgramInput" }
+          example: { name: "double", source: "lam (x: sint) => x * 2" }
+    Collection:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "api.schema.json#/$defs/CollectionInput" }
+          example: { name: "smoke tests" }
+    Case:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "api.schema.json#/$defs/CaseInput" }
+          example: { name: "six factorial", source: "fact(6)", expected: { kind: "value", value: "720" } }
+
+  responses:
+    InvalidRequest:
+      description: "400 invalid_request: malformed JSON, or an invalid field, parameter or If-Match. The members field and reason say what."
+      content:
+        application/json:
+          schema: { $ref: "api.schema.json#/$defs/ErrorResponse" }
+          example: { error: { code: invalid_request, message: "name must contain a non-whitespace character.", field: name, reason: blank } }
+    AuthenticationRequired:
+      description: "401 authentication_required: no live session. The same for a missing, malformed, unknown, expired or revoked identifier."
+      content:
+        application/json:
+          schema: { $ref: "api.schema.json#/$defs/ErrorResponse" }
+          example: { error: { code: authentication_required, message: "Sign in to continue." } }
+    InvalidCredentials:
+      description: "401 invalid_credentials: sign-in failed. The same for an unknown username and a wrong password."
+      content:
+        application/json:
+          schema: { $ref: "api.schema.json#/$defs/ErrorResponse" }
+          example: { error: { code: invalid_credentials, message: "The username or password is incorrect." } }
+    CsrfFailed:
+      description: "403 csrf_failed: the Origin is missing or foreign (check: origin), or the X-CSRF-Token is missing or not the caller's current token (check: token)."
+      content:
+        application/json:
+          schema: { $ref: "api.schema.json#/$defs/ErrorResponse" }
+          example: { error: { code: csrf_failed, message: "This request did not come from this site's own pages.", check: origin } }
+    NotFound:
+      description: "404 record_not_found: no such record among the caller's own. A record of another account answers exactly the same."
+      content:
+        application/json:
+          schema: { $ref: "api.schema.json#/$defs/ErrorResponse" }
+          example: { error: { code: record_not_found, message: "No program has ID 'prg_5d0f6a31c2b94e77'." } }
+    Conflict:
+      description: "409: duplicate_name, revision_conflict (with current_revision) or capacity_limit (with resource and limit)."
+      content:
+        application/json:
+          schema: { $ref: "api.schema.json#/$defs/ErrorResponse" }
+          example: { error: { code: revision_conflict, message: 'If-Match "2" is stale; the program is at revision 3.', current_revision: 3 } }
+    PayloadTooLarge:
+      description: "413 payload_too_large: a body over 1,048,576 bytes."
+      content:
+        application/json:
+          schema: { $ref: "api.schema.json#/$defs/ErrorResponse" }
+    UnsupportedMediaType:
+      description: "415 unsupported_media_type: the body is not application/json."
+      content:
+        application/json:
+          schema: { $ref: "api.schema.json#/$defs/ErrorResponse" }
+    PreconditionRequired:
+      description: "428 precondition_required: an update or delete of an existing record without If-Match."
+      content:
+        application/json:
+          schema: { $ref: "api.schema.json#/$defs/ErrorResponse" }
+    RateLimited:
+      description: "429 rate_limited: too many attempts. retry_after and the Retry-After header give the wait in seconds."
+      headers:
+        Retry-After:
+          description: Seconds to wait.
+          schema: { type: integer }
+      content:
+        application/json:
+          schema: { $ref: "api.schema.json#/$defs/ErrorResponse" }
+          example: { error: { code: rate_limited, message: "Too many attempts. Try again in 15 minutes.", retry_after: 900 } }
