@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · LAMBDA-studio</title>
+  <link rel="stylesheet" href="/studio/base.css">
+  <link rel="stylesheet" href="/studio/look.css">
+  <script type="module" src="/studio/js/pages.js"></script>
+</head>
+<body class="auth-page">
+  <div class="auth-shell">
+    <aside class="hero">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true">λ</span>
+        <span class="brand-text">
+          <span class="brand-name">LAMBDA-studio</span>
+          <span class="brand-tag">Substitution made easy.</span>
+        </span>
+      </a>
+      <div class="hero-body">
+        <p class="eyebrow">CS413 final project</p>
+        <p class="hero-title">Write, check, run. <span class="accent">Keep what works.</span></p>
+        <p class="hero-lead">A calm workspace for typed LAMBDA programs. Run them in LAMBDA3, save them to your
+          account, and collect test cases that check them.</p>
+      </div>
+      <p class="hero-foot"><span class="accent">λ</span> → value &nbsp;·&nbsp; Type-check &nbsp;·&nbsp; Run
+        &nbsp;·&nbsp; Test</p>
+    </aside>
+
+    <div class="auth-panel">
+      <p class="pill">Accounts kept by this server</p>
+      <main class="auth-card">
+        <h1>Welcome back</h1>
+        <p class="lead">Sign in to open your saved programs and test collections.</p>
+        <p id="signin-already" class="message" role="status" hidden>
+          <span id="signin-already-text"></span> <a href="/workspace">Open the studio.</a>
+        </p>
+        <form id="signin-form" class="stack" novalidate>
+          <label for="signin-username">Username</label>
+          <input id="signin-username" name="username" autocomplete="username" autocapitalize="none"
+                 spellcheck="false" autofocus>
+          <label for="signin-password">Password</label>
+          <input id="signin-password" name="password" type="password" autocomplete="current-password">
+          <label class="check"><input id="signin-show" type="checkbox"> Show password</label>
+          <p id="signin-error" class="form-error" role="alert" hidden></p>
+          <div class="actions">
+            <button id="signin-submit" type="submit" class="primary">Sign in</button>
+          </div>
+        </form>
+        <p class="hint">No account yet? <a href="/register">Create one.</a></p>
+      </main>
+
+      <p class="or" aria-hidden="true">or</p>
+      <a class="guest-link" href="/workspace">Continue as guest <span aria-hidden="true">→</span></a>
+      <div class="tiers">
+        <section>
+          <h2>As a guest</h2>
+          <ul>
+            <li>Evaluate, type-check, and translate programs</li>
+            <li>30 runs a minute, each up to 1 second and 16 KB</li>
+            <li>Nothing is saved</li>
+          </ul>
+        </section>
+        <section>
+          <h2>With an account</h2>
+          <ul>
+            <li>Everything a guest can do</li>
+            <li>120 runs a minute, each up to 2 seconds and 64 KB</li>
+            <li>Saved programs and test collections, up to 10 MB</li>
+          </ul>
+        </section>
+      </div>
+
+      <footer class="auth-note hint">
+        <p><strong>How accounts work here.</strong> 
+          <ul>
+            <li>LAMBDA-studio keeps its own accounts.</li>
+            <li>This server checks your password and keeps your sign-in session.</li>
+            <li>No outside sign-in service is involved. </li> 
+            <li> A session ends after 10 minutes without activity, after 12 hours in any case, and whenever the application restarts</li>
+            <li>There is no password reset and no email. If you forget your password, the account cannot be recovered.</li>
+          </ul>
+        </p>
+      </footer>
+    </div>
+  </div>
+</body>
+</html>

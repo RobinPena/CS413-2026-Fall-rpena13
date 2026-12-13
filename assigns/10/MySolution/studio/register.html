@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Create an account · LAMBDA-studio</title>
+  <link rel="stylesheet" href="/studio/base.css">
+  <link rel="stylesheet" href="/studio/look.css">
+  <script type="module" src="/studio/js/pages.js"></script>
+</head>
+<body class="auth-page">
+  <div class="auth-shell">
+    <aside class="hero">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true">λ</span>
+        <span class="brand-text">
+          <span class="brand-name">LAMBDA-studio</span>
+          <span class="brand-tag">Typed programs, tested and kept</span>
+        </span>
+      </a>
+      <div class="hero-body">
+        <p class="eyebrow">CS413 final project</p>
+        <p class="hero-title">A place for your programs. <span class="accent">Yours alone.</span></p>
+        <p class="hero-lead">Everything you save belongs to your account. Nobody else can list it, open it, or
+          tell that it exists.</p>
+      </div>
+      <p class="hero-foot"><span class="accent">λ</span> → value &nbsp;·&nbsp; Type-check &nbsp;·&nbsp; Run
+        &nbsp;·&nbsp; Test</p>
+    </aside>
+
+    <div class="auth-panel">
+      <p class="pill">Accounts kept by this server</p>
+      <main class="auth-card">
+        <h1>Create an account</h1>
+        <p class="lead">Pick a username and a long password. That is all it takes.</p>
+        <form id="register-form" class="stack" novalidate>
+          <label for="register-username">Username</label>
+          <input id="register-username" name="username" autocomplete="username" autocapitalize="none"
+                 spellcheck="false" aria-describedby="register-username-rules" autofocus>
+          <p id="register-username-rules" class="hint">3 to 32 characters: letters, digits, underscores, and
+            hyphens, starting with a letter or digit. Capital and small letters count as the same.</p>
+
+          <label for="register-password">Password</label>
+          <input id="register-password" name="new-password" type="password" autocomplete="new-password"
+                 aria-describedby="register-password-rules">
+          <p id="register-password-rules" class="hint">At least 15 characters. Every character counts, spaces
+            included, and no kind of character is required. A phrase of several unrelated words works well.
+            Common passwords, and passwords made from your username or this site's name, are refused.
+            <span id="register-count"></span></p>
+
+          <label for="register-confirm">Password again</label>
+          <input id="register-confirm" name="confirm-password" type="password" autocomplete="new-password">
+          <label class="check"><input id="register-show" type="checkbox"> Show passwords</label>
+
+          <p id="register-error" class="form-error" role="alert" hidden></p>
+          <div class="actions">
+            <button id="register-submit" type="submit" class="primary">Create account</button>
+          </div>
+        </form>
+
+        <div id="register-done" class="message success" role="status" hidden>
+          <p id="register-done-text"></p>
+          <p><a id="register-signin" href="/">Go to sign in.</a> If you came here from the studio, you can
+            instead go back to that tab and sign in there; what you typed is still on it.</p>
+        </div>
+
+        <p class="hint">Already have an account? <a href="/">Sign in.</a></p>
+      </main>
+
+      <p class="or" aria-hidden="true">or</p>
+      <a class="guest-link" href="/workspace">Continue as guest <span aria-hidden="true">→</span></a>
+      <p class="hint guest-hint">Guests can write and run programs, but nothing is saved.</p>
+
+      <footer class="auth-note hint">
+        <p><strong>Why this page does not say whether a username is taken.</strong> For privacy, registering
+          gets the same answer whether or not the username was free, so nobody can use this page to find out who
+          has an account. After registering, sign in. If signing in fails, the username belonged to someone else:
+          register again with another one.</p>
+        <p><strong>How accounts work here.</strong> LAMBDA-studio keeps its own accounts. Your password is stored
+          only as an Argon2id hash, never as text. There is no password reset and no email: if you forget your
+          password, the account cannot be recovered.</p>
+      </footer>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LAMBDA-studio</title>
+  <link rel="stylesheet" href="/studio/base.css">
+  <link rel="stylesheet" href="/studio/look.css">
+  <script type="module" src="/studio/js/main.js"></script>
+</head>
+<body data-mode="checking">
+  <header class="top">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">λ</span>
+      <div class="brand-text">
+        <h1 class="brand-name">LAMBDA-studio</h1>
+        <p class="brand-tag">Typed programs, tested and kept</p>
+      </div>
+    </div>
+    <div class="services">
+      <span id="db-status" class="chip">Database: checking…</span>
+      <span id="lambda-status" class="chip">LAMBDA3: checking…</span>
+    </div>
+    <div id="account" class="account">
+      <span id="account-avatar" class="avatar" aria-hidden="true">λ</span>
+      <span id="account-status">Checking sign-in…</span>
+      <button id="open-signin" type="button" class="primary" hidden>Sign in</button>
+      <a id="open-register" href="/register" target="_blank" rel="noopener" hidden>Create an account</a>
+      <button id="open-password" type="button" hidden>Change password</button>
+      <button id="sign-out" type="button" hidden>Sign out</button>
+    </div>
+  </header>
+
+  <p id="guest-note" class="banner guest-only" role="note">
+    <strong>You are using LAMBDA-studio as a guest.</strong>
+    You can write a program, evaluate it, type-check it, and translate it to Python or JavaScript (up to
+    30 runs a minute, each up to 1 second and 16 KB of source), but nothing is saved: closing or reloading
+    this page loses it. An account adds saved programs, test collections, and larger limits (120 runs a
+    minute, 2 seconds, 64 KB).
+  </p>
+  <p id="storage-note" class="banner account-only" role="note">
+    <strong>How your work is kept.</strong>
+    LAMBDA-studio runs its own accounts: this server checks your password and keeps your sign-in
+    session itself. Saved programs and test collections go into the server's database, so they
+    survive restarts of the application and can be recovered from its backups. A session ends after
+    10 minutes without activity and whenever the application restarts; you then sign in again, and
+    what you typed on this page stays. Edits are kept only in this page until you save them.
+  </p>
+
+  <p id="message" class="message" role="status" aria-live="polite" hidden></p>
+
+  <nav class="tabs" role="tablist" aria-label="Studio sections">
+    <button id="tab-programs" role="tab" aria-selected="true" aria-controls="programs-view">
+      <span class="tab-icon" aria-hidden="true">λ</span>
+      <span class="tab-text"><span class="tab-title">Programs</span>
+        <span class="tab-hint">Write, run, and save</span></span>
+    </button>
+    <button id="tab-collections" role="tab" aria-selected="false" aria-controls="collections-view">
+      <span class="tab-icon" aria-hidden="true">✓</span>
+      <span class="tab-text"><span class="tab-title">Test collections</span>
+        <span class="tab-hint">Cases with expected outcomes</span></span>
+    </button>
+  </nav>
+
+  <main>
+    <!-- Programs: list, editor, save, conflict recovery -->
+    <section id="programs-view" class="view" role="tabpanel" aria-labelledby="tab-programs">
+      <aside class="sidebar">
+        <div class="program-fields">
+          <label for="program-name">Name</label>
+          <input id="program-name" autocomplete="off" maxlength="200">
+          <label for="program-description">Description <span class="hint">(optional)</span></label>
+          <input id="program-description" autocomplete="off">
+        </div>
+        <button id="program-new" type="button" class="wide">New program</button>
+        <div class="sidebar-head">
+          <h2>Saved programs</h2>
+          <button id="programs-refresh" type="button" class="account-only">Refresh</button>
+        </div>
+        <p id="programs-guest-note" class="empty guest-only">Sign in to save programs and to see the ones
+          you saved.</p>
+        <div class="account-only">
+          <ul id="program-list" class="record-list"></ul>
+          <p id="program-list-empty" class="empty">No saved programs yet.</p>
+        </div>
+      </aside>
+
+      <div class="workspace">
+        <div class="page-head">
+          <p class="crumbs">Workspace / Programs</p>
+          <p class="page-title">Programs</p>
+          <p class="page-lead">Write a LAMBDA program, then evaluate it, type-check it, or translate it to Python or
+            JavaScript in LAMBDA3, and save it to your account.</p>
+        </div>
+
+        <section class="card editor-card" aria-labelledby="program-title">
+          <div class="workspace-head">
+            <h2 id="program-title">New program</h2>
+            <span id="program-unsaved" class="badge unsaved" hidden>Unsaved changes</span>
+            <span id="program-meta" class="meta"></span>
+          </div>
+
+          <div id="program-conflict" class="conflict" role="alert" hidden>
+            <p id="program-conflict-text"></p>
+            <div class="actions">
+              <button id="program-conflict-reload" type="button">Reload server copy</button>
+              <button id="program-conflict-dismiss" type="button">Keep editing</button>
+            </div>
+          </div>
+          <details id="program-kept" class="kept" hidden>
+            <summary>Your unsaved version, kept after reloading</summary>
+            <pre id="program-kept-text"></pre>
+          </details>
+
+          <!-- The source and what LAMBDA3 answered, side by side -->
+          <div class="panes">
+            <div class="pane pane-input">
+              <div class="pane-head">
+                <label for="program-source">Source</label>
+                <span id="program-size" class="size"></span>
+              </div>
+              <textarea id="program-source" rows="14" spellcheck="false"></textarea>
+            </div>
+            <div class="pane pane-output" role="region" aria-labelledby="output-title">
+              <div class="pane-head"><h3 id="output-title">LAMBDA3 output</h3></div>
+              <pre id="program-output" class="output" hidden></pre>
+              <p class="output-empty">Nothing has run yet. Run the program to see its value and type here, or use
+                Type-check, Emit Python, or Emit JavaScript.</p>
+            </div>
+          </div>
+
+          <div class="actions">
+            <button id="program-save" type="button" class="primary">Save</button>
+            <button id="program-reload" type="button">Reload from server</button>
+            <span class="services-group" role="group" aria-label="What LAMBDA3 does with the program">
+              <button id="program-run" type="button">Evaluate</button>
+              <button id="program-typecheck" type="button">Type-check</button>
+              <button id="program-python" type="button">Emit Python</button>
+              <button id="program-javascript" type="button">Emit JavaScript</button>
+            </span>
+            <button id="program-delete" type="button" class="danger">Delete</button>
+          </div>
+
+          <!-- How the last run went, and the error code LAMBDA3 gave, if any -->
+          <p id="program-status" class="statusbar idle" role="status" aria-atomic="true">
+            <span class="status-item"><span class="status-key">Status</span> <span id="run-status">Not run yet</span></span>
+            <span class="status-item"><span class="status-key">Error code</span> <span id="run-code">none</span></span>
+          </p>
+        </section>
+      </div>
+    </section>
+
+    <!-- Test collections: list, create, cases, run -->
+    <section id="collections-view" class="view" role="tabpanel" aria-labelledby="tab-collections" hidden>
+      <div id="collections-guest" class="box guest-only">
+        <p>Test collections are saved on the server, so they need an account.</p>
+        <div class="actions"><button id="collections-signin" type="button" class="primary">Sign in</button></div>
+      </div>
+      <aside class="sidebar account-only">
+        <div class="sidebar-head">
+          <h2>Test collections</h2>
+          <button id="collections-refresh" type="button">Refresh</button>
+        </div>
+        <form id="collection-create" class="stack">
+          <label for="new-collection-name">New collection name</label>
+          <input id="new-collection-name" autocomplete="off">
+          <label for="new-collection-description">Description <span class="hint">(optional)</span></label>
+          <input id="new-collection-description" autocomplete="off">
+          <button type="submit" class="wide">Create collection</button>
+        </form>
+        <ul id="collection-list" class="record-list"></ul>
+        <p id="collection-list-empty" class="empty">No test collections yet.</p>
+      </aside>
+
+      <div class="workspace account-only">
+        <div class="page-head">
+          <p class="crumbs">Workspace / Test collections</p>
+          <p class="page-title">Test collections</p>
+          <p class="page-lead">Collect cases with the outcome you expect, then run them all in LAMBDA3.</p>
+        </div>
+        <p id="collection-none" class="empty">Create or select a test collection.</p>
+
+        <div id="collection-detail" hidden>
+          <div class="workspace-head">
+            <h2 id="collection-title"></h2>
+            <span id="collection-meta" class="meta"></span>
+          </div>
+
+          <div id="collection-conflict" class="conflict" role="alert" hidden>
+            <p id="collection-conflict-text"></p>
+            <div class="actions">
+              <button id="collection-conflict-reload" type="button">Reload collection</button>
+            </div>
+          </div>
+
+          <div class="actions">
+            <button id="collection-run" type="button" class="primary">Run all cases</button>
+            <button id="collection-reload" type="button">Reload collection</button>
+            <button id="collection-delete" type="button" class="danger">Delete collection</button>
+          </div>
+
+          <section id="run-section" class="box" hidden>
+            <h3>Run results</h3>
+            <p id="run-summary" class="summary"></p>
+            <table id="run-table">
+              <thead><tr><th>#</th><th>Case</th><th>Expected</th><th>Actual</th><th>Result</th></tr></thead>
+              <tbody id="run-results"></tbody>
+            </table>
+          </section>
+
+          <details id="collection-details-box" class="box">
+            <summary>Name and description <span id="collection-unsaved" class="badge unsaved" hidden>Unsaved changes</span></summary>
+            <label for="collection-name">Name</label>
+            <input id="collection-name" autocomplete="off">
+            <label for="collection-description">Description</label>
+            <input id="collection-description" autocomplete="off">
+            <div class="actions"><button id="collection-save" type="button">Save name and description</button></div>
+          </details>
+
+          <h3>Cases <span class="hint">(run in this order)</span></h3>
+          <ol id="case-list" class="case-list"></ol>
+          <p id="case-list-empty" class="empty">This collection has no cases yet.</p>
+
+          <form id="case-form" class="box stack">
+            <div class="workspace-head">
+              <h3 id="case-form-title">Add a case</h3>
+              <span id="case-unsaved" class="badge unsaved" hidden>Unsaved case</span>
+            </div>
+            <label for="case-name">Case name</label>
+            <input id="case-name" autocomplete="off">
+            <div class="label-row">
+              <label for="case-source">Source</label>
+              <button id="case-use-program" type="button" class="link">Copy the program editor's source</button>
+            </div>
+            <textarea id="case-source" rows="6" spellcheck="false"></textarea>
+            <label for="case-expected-kind">Expected outcome</label>
+            <select id="case-expected-kind">
+              <option value="value">A value</option>
+              <option value="syntax">A syntax error</option>
+              <option value="type">A type error</option>
+            </select>
+            <div id="case-value-row">
+              <label for="case-expected-value">Expected value, exactly as LAMBDA3 formats it</label>
+              <input id="case-expected-value" autocomplete="off" spellcheck="false">
+            </div>
+            <label for="case-description">Description <span class="hint">(optional)</span></label>
+            <input id="case-description" autocomplete="off">
+            <div class="actions">
+              <button id="case-save" type="submit" class="primary">Add case</button>
+              <button id="case-cancel" type="button">Clear</button>
+            </div>
+          </form>
+
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Signing in without leaving the page, so that nothing typed here is lost. -->
+  <dialog id="signin-dialog" aria-labelledby="signin-title">
+    <form id="signin-form" class="stack" novalidate>
+      <h2 id="signin-title">Sign in</h2>
+      <p id="signin-reason" class="hint"></p>
+      <label for="signin-username">Username</label>
+      <input id="signin-username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false">
+      <label for="signin-password">Password</label>
+      <input id="signin-password" name="password" type="password" autocomplete="current-password">
+      <label class="check"><input id="signin-show" type="checkbox"> Show password</label>
+      <p id="signin-error" class="form-error" role="alert" hidden></p>
+      <div class="actions">
+        <button id="signin-submit" type="submit" class="primary">Sign in</button>
+        <button id="signin-cancel" type="button">Not now</button>
+      </div>
+      <p class="hint">No account yet? <a href="/register" target="_blank" rel="noopener">Create one</a> in a new
+        tab, then come back and sign in here. What you typed on this page stays.</p>
+    </form>
+  </dialog>
+
+  <dialog id="password-dialog" aria-labelledby="password-title">
+    <form id="password-form" class="stack" novalidate>
+      <h2 id="password-title">Change password</h2>
+      <label for="password-current">Current password</label>
+      <input id="password-current" name="current-password" type="password" autocomplete="current-password">
+      <label for="password-new">New password</label>
+      <input id="password-new" name="new-password" type="password" autocomplete="new-password"
+             aria-describedby="password-rules">
+      <p id="password-rules" class="hint">At least 15 characters. Every character counts, spaces included, and
+        no kind of character is required. <span id="password-count"></span></p>
+      <label for="password-confirm">New password again</label>
+      <input id="password-confirm" name="confirm-password" type="password" autocomplete="new-password">
+      <label class="check"><input id="password-show" type="checkbox"> Show passwords</label>
+      <p id="password-error" class="form-error" role="alert" hidden></p>
+      <div class="actions">
+        <button id="password-submit" type="submit" class="primary">Change password</button>
+        <button id="password-cancel" type="button">Cancel</button>
+      </div>
+      <p class="hint">Changing your password signs out every other browser that is signed in to this account.</p>
+    </form>
+  </dialog>
+</body>
+</html>
