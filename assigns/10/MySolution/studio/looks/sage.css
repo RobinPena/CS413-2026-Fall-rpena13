@@ -23,8 +23,8 @@
    (header, notes, tabs, main), so the header, main, and each view are laid
    out as if their children stood directly in one grid (display: contents).
 
-   This is the default look. Start the server with --look classic for the
-   plain one. */
+   This is the only look in studio/looks/. Another stylesheet put there can
+   be chosen with --look. */
 
 @font-face { font-family: "Roboto"; font-weight: 400; font-display: swap; src: url("/studio/fonts/roboto-latin-400-normal.woff2") format("woff2"); }
 @font-face { font-family: "Roboto"; font-weight: 500; font-display: swap; src: url("/studio/fonts/roboto-latin-500-normal.woff2") format("woff2"); }
@@ -459,17 +459,6 @@ body[data-mode] > .message { grid-row: 3; margin-top: 28px; }
   padding: 17px 24px;
   border-bottom: 1px solid var(--line);
 }
-/* Three small dots, in the look's three colours. */
-.card > .workspace-head::before, .card-head::before {
-  content: "";
-  flex: none;
-  width: 8px;
-  height: 8px;
-  margin-right: 30px;
-  border-radius: 50%;
-  background: var(--pink-deep);
-  box-shadow: 14px 0 0 #e3cf8f, 28px 0 0 var(--sage-deep);
-}
 .card h2, .card h3 { font-size: 15px; font-weight: 500; }
 .workspace-head .meta { margin-left: auto; }
 
@@ -518,7 +507,9 @@ body[data-mode] > .message { grid-row: 3; margin-top: 28px; }
 .size { white-space: nowrap; }
 #program-source {
   flex: 1;
-  min-height: 400px;
+  /* As tall as the window allows, so the whole card fits in it: a taller
+     window gives a taller editor, a shorter one a shorter editor. */
+  min-height: max(280px, calc(100vh - 500px));
   padding: 20px 24px;
   border: 0;
   border-radius: 0;
@@ -590,8 +581,10 @@ body[data-mode] > .message { grid-row: 3; margin-top: 28px; }
 }
 
 .output {
-  flex: 1;
-  max-height: 70vh;           /* a long answer scrolls inside its pane */
+  /* The output pane is as tall as the source pane beside it and never taller:
+     the answer adds no height of its own, so a long one scrolls inside. */
+  flex: 1 1 0;
+  min-height: 0;
   margin: 0;
   padding: 20px 24px;
   overflow: auto;
@@ -779,6 +772,8 @@ dialog .actions + .hint, dialog form > .hint:last-child { margin-top: 18px; }
   .panes { grid-template-columns: minmax(0, 1fr); }
   .pane + .pane { border-left: 0; border-top: 1px solid var(--line); }
   #program-source { min-height: 280px; }
+  /* Stacked, the output has no neighbour to take its height from. */
+  .output { flex: none; height: 280px; }
   /* And for a column of buttons: they go under the panes, in rows. */
   .editor-card { grid-template-columns: minmax(0, 1fr); }
   .editor-card > .actions { grid-column: 1; flex-direction: row; flex-wrap: wrap; border-left: 0; border-top: 1px solid var(--line); }
@@ -831,4 +826,70 @@ dialog .actions + .hint, dialog form > .hint:last-child { margin-top: 18px; }
 
 @media (max-width: 520px) {
   .hero-foot { display: none; }
+}
+
+/* ---------------------------------------- the Programs tab fits the window
+
+   While the Programs tab is open and the window is large enough, the page is
+   exactly as tall as the window and does not scroll. Whatever can outgrow its
+   place scrolls inside that place: the saved programs in the rail, the
+   source, the output, the examples. In a smaller window, and in the Test
+   collections tab, the page scrolls as a page does. */
+
+@media (min-width: 901px) and (min-height: 720px) {
+  body[data-mode]:has(#programs-view:not([hidden])) {
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+    overflow: hidden;
+  }
+  /* The notes at the foot, with some air under them. */
+  body[data-mode]:has(#programs-view:not([hidden])) > .banner { margin-bottom: 28px; padding-top: 12px; }
+
+  /* The rail: the fields stay put and the list of saved programs scrolls. */
+  #programs-view .sidebar { display: flex; flex-direction: column; min-height: 0; overflow: hidden; padding-bottom: 20px; }
+  #programs-view .sidebar > * { flex: none; }
+  #programs-view .sidebar > .account-only { flex: 1 1 0; min-height: 0; overflow-y: auto; margin-right: -10px; padding-right: 10px; }
+  #programs-view .record-list { margin-top: 4px; }
+
+  /* The main column: the heading, then the card takes all the height left.
+     Should the card ever need more than that, this column scrolls, not the page. */
+  #programs-view .workspace { display: flex; flex-direction: column; min-height: 0; padding: 24px 0 16px; overflow-y: auto; }
+  #programs-view .page-head { flex: none; margin-bottom: 0; }
+  #programs-view .editor-card { flex: 1 1 0; min-height: 600px; margin-top: 20px; }
+
+  /* Inside the card every row is as tall as it needs, and the panes get the rest. */
+  #programs-view .editor-card { grid-template-rows: auto auto auto minmax(0, 1fr) auto auto auto; }
+  .editor-card > .workspace-head { grid-row: 1; }
+  .editor-card > .conflict { grid-row: 2; }
+  .editor-card > .kept { grid-row: 3; }
+  .editor-card > .panes, .editor-card > .actions { grid-row: 4; min-height: 0; }
+  .editor-card > .examples { grid-row: 6; }
+  .editor-card > .statusbar { grid-row: 7; }
+  .editor-card > .panes { grid-template-rows: minmax(0, 1fr); }
+  .editor-card .pane { min-height: 0; }
+  .editor-card > .actions { overflow-y: auto; }
+  #programs-view #program-source { min-height: 0; resize: none; }
+  .editor-card > .kept pre, .examples ul { max-height: 132px; overflow-y: auto; }
+}
+
+/* A window of middling height has no room for a column of buttons beside
+   the panes: they go under the panes, in a row. */
+@media (min-width: 901px) and (min-height: 720px) and (max-height: 959px) {
+  #programs-view .editor-card { grid-template-columns: minmax(0, 1fr); min-height: 330px; }
+  .editor-card > .actions {
+    grid-column: 1;
+    grid-row: 5;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 10px 24px;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+    overflow-y: visible;
+  }
+  .editor-card > .actions button { width: auto; }
+  .editor-card .services-group { flex-direction: row; margin: 0 4px; padding: 0; border: 0; }
+  #program-delete { margin-top: 0; margin-left: auto; }
 }

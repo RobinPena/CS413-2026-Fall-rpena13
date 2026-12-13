@@ -14,8 +14,8 @@ node --test MySolution/tests/js/                                          # the 
 node MySolution/tests/browser/studio_flows.mjs                            # a real browser, end to end
 ```
 
-The browser run needs Google Chrome. `LOOK=classic` runs it under the plain
-look, and `KEEP=1` keeps its screenshots and server log. Every test uses its
+The browser run needs Google Chrome. `KEEP=1` keeps its screenshots and
+server log. Every test uses its
 own temporary database, its own accounts and a free port. None touches the
 default database or needs a running server.
 
@@ -34,16 +34,15 @@ default database or needs a running server.
 
 | Suite | Tests | Result | Time |
 | --- | --- | --- | --- |
-| Python (`unittest`) | 648 | 647 pass, 1 skipped | about 1 minute |
+| Python (`unittest`) | 647 | 646 pass, 1 skipped | about 1 minute |
 | Page scripts (`node --test`) | 61 | 61 pass | under 1 s |
-| Browser demonstration, look `sage` | 37 checks | 37 pass | about 100 s |
-| Browser demonstration, look `classic` | 37 checks | 37 pass | about 100 s |
+| Browser demonstration | 37 checks | 37 pass | about 100 s |
 
 The one skipped test compares the route table with `Assign09.md`, which is
 not in this folder. The Python run prints one `ResourceWarning` about
 `/dev/null`: it comes from the unchanged Assign07 worker and is harmless.
 
-The 648 Python tests include the 114 tests of the Assign07 service
+The 647 Python tests include the 114 tests of the Assign07 service
 (`Assig07/tests/`), which run unchanged against the service as it is mounted
 here.
 
@@ -131,7 +130,7 @@ the production work factor and runs programs in the real LAMBDA3.
 
 Not tied to a requirement of the assignment: `test_site` (`SecurityHeaderTests`,
 `PageMarkupTests`, `NoCorsTests`) for the Content Security Policy and the
-pages' markup and `test_looks` for the two looks, including the contrast of
+pages' markup and `test_looks` for the look, including the contrast of
 every text colour. `test_site` (`ExampleProgramTests`) reads the five example
 programs from the studio page and runs each on the real LAMBDA3: the four
 correct ones must give the value the page states, type-check and compile to
@@ -139,6 +138,21 @@ both targets, and the deliberate mistake must be reported as a type error.
 Breaking the examples four ways (a wrong stated value, a changed program, the
 mistake corrected and an example removed) failed these tests each time, after
 the unbroken copy had passed.
+
+The browser run also measures the layout of the Programs tab. G2 sets three
+window heights (1100, 860 and 740 pixels) and requires at each that the
+editor card and the notes at the foot are inside the window and that the page
+is no taller than the window, with a taller editor in a taller window. G6
+requires that a long answer (emitted Python) leaves the panes and the card at
+the same height and scrolls inside the output pane. With the earlier rule
+that let the output grow put back, G6 failed (444 to 683 pixels). P3 puts
+sixty stand-in entries in the list of saved programs and requires that the
+list scrolls inside the rail while the page stays no taller than the window.
+The Test collections tab is not part of this: it scrolls as a page.
+
+The numbers under "Looks" and "Browser demonstration" in the table below were
+measured on 2026-12-07 while a second, plain look existed. That look was
+removed on 2026-12-13.
 
 ## End-to-end demonstration
 

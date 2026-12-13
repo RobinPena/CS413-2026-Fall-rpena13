@@ -250,7 +250,7 @@ Two requests, end to end:
 | D13 | The authentication checks run before the body is read. | A caller without a session cannot make the server parse anything. |
 | D14 | Backups are made with SQLite's online backup, switched out of WAL mode, checked and given a SHA-256 file. Restore verifies before it replaces, and keeps the replaced file. | `integrity_check` cannot see a changed byte inside stored text, so the checksum is what proves a backup is the one that was made. |
 | D15 | A lock file is held for the server's lifetime, and restore needs the same lock. | A database cannot be replaced under a running server. |
-| D16 | The look is a stylesheet chosen at startup (`--look`), and what is shown or hidden is decided in `base.css`, which no look can overrule. | Appearance can change without touching behaviour, and the tests run under each look. |
+| D16 | The look is a stylesheet chosen at startup (`--look`), and what is shown or hidden is decided in `base.css`, which no look can overrule. | Appearance can change without touching behaviour. One look, `sage`, is shipped. An earlier plain look was removed on 2026-12-13 so that a single layout is kept and tested. |
 | D18 | The server is waitress, not Flask's development server, and it stays on the loopback address even when public. A tunnel is the only way in. | The assignment forbids exposing a development server. Binding to loopback means the proxy's address header can be trusted. |
 | D17 | No script uses browser storage or reads a cookie. The CSRF token lives in a script variable. | The assignment forbids credentials in application-owned storage, and a strict Content Security Policy backs it up. |
 
@@ -273,7 +273,7 @@ MySolution/
 ├── Assig07/             the LAMBDA3 JSON-RPC service, unchanged, with its RPC.md
 ├── studio/
 │   ├── signin.html  register.html  index.html
-│   ├── base.css  looks/sage.css  looks/classic.css  fonts/
+│   ├── base.css  looks/sage.css  fonts/
 │   └── js/              auth, storage, lambda3, runner, forms, pages, main
 └── tests/               Python (unittest), js/ (node --test), browser/ (headless Chrome)
 ```

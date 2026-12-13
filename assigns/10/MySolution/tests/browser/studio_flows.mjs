@@ -18,7 +18,7 @@
 //
 // Needs Google Chrome and MySolution/.venv; nothing is installed. Environment
 // variables: PYTHON (default MySolution/.venv/bin/python), CHROME (default:
-// the usual macOS location), LOOK (the look to serve: sage or classic; the
+// the usual macOS location), LOOK (the look to serve; the
 // flows must pass under every look), and KEEP (set it to keep the output
 // folder, with its screenshots). A second "browser" is played by this script
 // itself over HTTP, with its own cookies: it stands for another tab or device
@@ -401,6 +401,26 @@ await check("G2", "a guest can write a program and run it in the real LAMBDA3", 
   expect(output.left >= source.right - 1, "the output pane should stand to the right of the source pane");
   expect(Math.abs(source.top - output.top) <= 1 && Math.abs(source.bottom - output.bottom) <= 1, "the two panes should have one height");
   expect(status.top >= Math.max(source.bottom, output.bottom) - 1, "the status line should be under both panes");
+  // The editor follows the height of the window: taller in a taller window,
+  // shorter in a shorter one, and in both the whole card is in view.
+  const inWindow = async (height) => {
+    await cdp("Emulation.setDeviceMetricsOverride", { width: 1280, height, deviceScaleFactor: 1, mobile: false });
+    return js(`(() => { scrollTo(0, 0);
+      return { pane: Math.round(${el("program-source")}.closest(".pane").getBoundingClientRect().height),
+               cardBottom: Math.round(${el("program-source")}.closest(".card").getBoundingClientRect().bottom),
+               noteBottom: Math.round(${el("guest-note")}.getBoundingClientRect().bottom),
+               page: document.documentElement.scrollHeight, window: innerHeight }; })()`);
+  };
+  const tall = await inWindow(1100), low = await inWindow(860), lowest = await inWindow(740);
+  await cdp("Emulation.clearDeviceMetricsOverride");
+  if (process.env.MEASURE) console.log("MEASURE", JSON.stringify({ tall, low, lowest }));
+  expect(tall.pane - low.pane >= 200, `the editor should follow the window's height: ${tall.pane} and ${low.pane}`);
+  // Nothing is below the window in the Programs tab, down to the notes at
+  // the foot, so the page itself has nowhere to scroll to.
+  for (const seen of [tall, low, lowest]) {
+    expect(seen.cardBottom < seen.noteBottom && seen.noteBottom < seen.window && seen.page <= seen.window,
+      `everything should be in view without scrolling the page: ${JSON.stringify(seen)}`);
+  }
   await shot("guest");
 });
 
@@ -459,8 +479,22 @@ await check("G6", "a guest can also type-check the program and translate it to P
   };
   expectEqual(await run("program-typecheck"), "sint", "the type of the factorial program");
   expectEqual(await runStatus(), ["statusbar ok", "Well typed", "none"], "status line after a type-check");
+  const paneHeights = () => js(`(() => {
+    const height = (e) => Math.round(e.getBoundingClientRect().height);
+    const output = ${el("program-output")};
+    return { source: height(${el("program-source")}.closest(".pane")), output: height(output.closest(".pane")),
+             card: height(output.closest(".card")), scrolls: output.scrollHeight > output.clientHeight + 1,
+             overflow: getComputedStyle(output).overflowY };
+  })()`);
+  const short = await paneHeights();
+  expect(!short.scrolls, "a one-line answer should fit in the output pane");
   const python = await run("program-python");
   expect(python.includes("def ") && python.length > 500, `this is not Python: ${python.slice(0, 80)}`);
+  // A long answer makes nothing taller: it scrolls inside the output pane.
+  const long = await paneHeights();
+  expectEqual([long.source, long.output, long.card], [short.source, short.output, short.card],
+    "the panes and the card should keep their height after a long answer");
+  expect(long.scrolls && long.overflow === "auto", "the long answer should scroll inside the output pane");
   expectEqual(await runStatus(), ["statusbar ok", "Translated", "none"], "status line after Emit Python");
   const javascript = await run("program-javascript");
   expect(javascript.includes("function") && javascript !== python, `this is not JavaScript: ${javascript.slice(0, 80)}`);
@@ -627,6 +661,20 @@ await check("P3", "a second program is listed after the first", async () => {
   await waitForMessage('Saved "square"');
   await waitFor(`document.querySelectorAll("#program-list button.record").length === 2`);
   expectEqual(await listNames("program-list"), ["factorial", "square"], "creation order");
+  // A long list of saved programs scrolls inside the rail and leaves the page
+  // where it is. Sixty stand-in entries are put in the list and taken out again.
+  const longList = await js(`(() => {
+    const list = ${el("program-list")}, holder = list.parentElement, first = list.firstElementChild;
+    const extra = Array.from({ length: 60 }, () => list.appendChild(first.cloneNode(true)));
+    const seen = { listScrolls: holder.scrollHeight > holder.clientHeight + 1,
+                   overflow: getComputedStyle(holder).overflowY,
+                   page: document.documentElement.scrollHeight, window: innerHeight };
+    extra.forEach((item) => item.remove());
+    return seen;
+  })()`);
+  expect(longList.listScrolls && longList.overflow === "auto" && longList.page <= longList.window,
+    `a long list should scroll inside the rail, not the page: ${JSON.stringify(longList)}`);
+  expectEqual(await listNames("program-list"), ["factorial", "square"], "the list after the stand-ins are removed");
   await openFromList("program-list", "factorial");
   await waitFor(`${el("program-meta")}.textContent === "revision 2"`);
 });

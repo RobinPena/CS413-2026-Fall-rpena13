@@ -101,7 +101,7 @@ Then open <http://127.0.0.1:8010/>. Stop it with Ctrl-C.
 | `--origin URL` | `http://HOST:PORT` | The site's exact public origin. Required, and must be `https://`, unless the site is local-only |
 | `--client-address-header NAME` | none | The header in which a trusted reverse proxy passes the visitor's address, for the limits per address |
 | `--max-accounts N` | `100` | How many accounts may exist. Registration is refused beyond it |
-| `--look sage\|classic` | `sage` | How the pages look. It changes nothing about what they do |
+| `--look sage` | `sage` | The stylesheet the pages wear, from `studio/looks/`. `sage` is the only one shipped |
 | `--deadline SECONDS` | `2.0` | Time allowed for one LAMBDA3 call of a signed-in user |
 | `--max-source-bytes N` | `65536` | Largest LAMBDA3 source of a signed-in user |
 
@@ -149,8 +149,14 @@ logged as one line with its method, path and status and nothing else.
 
 4. **Run it** with the buttons at the right: Evaluate (`720 : sint`),
    Type-check (`sint`), Emit Python or Emit JavaScript. The answer appears
-   in the output pane beside the source. The status line under both names the
-   outcome and LAMBDA3's error code, such as `Type error` and `-32011`.
+   in the output pane beside the source. A long answer, such as emitted
+   Python, scrolls inside that pane and makes nothing taller. The Programs
+   tab is laid out to fit the window, so the page itself does not scroll
+   there: the editor grows and shrinks with the window and a long list of
+   saved programs scrolls inside the rail. A window under 901 by 720 pixels
+   goes back to an ordinary scrolling page. The status line
+   under both names the outcome and LAMBDA3's error code, such as
+   `Type error` and `-32011`.
 5. **Save it** with a name (at the top of the left rail). It appears in the
    list of saved programs. "Unsaved changes" is shown until an edit is saved.
 6. **Test collections** (second tab): create a collection, add cases with an

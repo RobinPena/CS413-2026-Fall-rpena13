@@ -40,7 +40,7 @@ def every_stylesheet() -> tuple[str, ...]:
 class LookFilesTests(unittest.TestCase):
 
     def test_the_looks_are_the_stylesheets_in_the_looks_folder(self):
-        self.assertEqual(available_looks(), ("classic", "sage"))
+        self.assertEqual(available_looks(), ("sage",))
         self.assertEqual(DEFAULT_LOOK, "sage")
         self.assertIn(DEFAULT_LOOK, available_looks())
 
@@ -187,19 +187,6 @@ class ContrastTests(unittest.TestCase):
             with self.subTest(text=text, on=layers):
                 self.assertReadable(colours, text, *layers)
 
-    def test_every_text_colour_of_the_classic_look_is_readable_in_light_and_in_dark(self):
-        for block, scheme in ((0, "light"), (1, "dark")):
-            colours = palette("classic", block)
-            for text, background in [("--text", "--bg"), ("--text", "--panel"), ("--text", "--code-bg"),
-                                     ("--muted", "--bg"), ("--muted", "--panel"), ("--muted", "--code-bg"),
-                                     ("--ok", "--code-bg"), ("--bad", "--code-bg"),      # the status line
-                                     ("--accent", "--bg"), ("--accent", "--panel"), ("--accent-text", "--accent"),
-                                     ("--ok", "--ok-bg"), ("--ok", "--panel"),
-                                     ("--bad", "--bad-bg"), ("--bad", "--panel"), ("--bad", "--bg"),
-                                     ("--warn", "--warn-bg")]:
-                with self.subTest(scheme=scheme, text=text, on=background):
-                    self.assertReadable(colours, text, background)
-
     def test_a_pair_that_is_hard_to_read_is_reported(self):
         colours = palette("sage")
         with self.assertRaisesRegex(AssertionError, r"--line on --bg is only 1\.\d\d to 1"):
@@ -234,14 +221,14 @@ class LookRouteTests(unittest.TestCase):
 
     def test_a_look_changes_the_stylesheet_and_nothing_else(self):
         paths = ("/", "/workspace", "/register", "/studio/base.css", "/studio/js/main.js", "/studio/js/pages.js")
-        answers = []
+        plain = create_app(store=temp_store(self)).test_client()
+        expected = [self.fetch(plain, path) for path in paths]
         for look in available_looks():
             client = create_app(store=temp_store(self), look=look).test_client()
-            answers.append([self.fetch(client, path) for path in paths])
-        for path, first, second in zip(paths, *answers):
-            with self.subTest(path=path):
-                self.assertEqual(first[0], 200)
-                self.assertEqual(first, second)
+            for path, usual in zip(paths, expected, strict=True):
+                with self.subTest(look=look, path=path):
+                    self.assertEqual(usual[0], 200)
+                    self.assertEqual(self.fetch(client, path), usual)
 
     def test_every_look_and_the_shared_rules_can_be_fetched_by_name(self):
         client = create_app(store=temp_store(self)).test_client()
@@ -252,7 +239,7 @@ class LookRouteTests(unittest.TestCase):
     def test_an_unknown_look_is_refused_when_the_app_is_built(self):
         for look in ("plain", "", "SAGE", "sage.css", "../base", "looks/sage", "sage/../classic"):
             with self.subTest(look=look):
-                with self.assertRaisesRegex(ValueError, "the looks are: classic, sage"):
+                with self.assertRaisesRegex(ValueError, "the looks are: sage"):
                     create_app(store=temp_store(self), look=look)
 
 
@@ -264,22 +251,20 @@ class LookCommandLineTests(unittest.TestCase):
                                  "--look", "plain"], cwd=ASSIGN10_DIR, capture_output=True, text=True, timeout=30)
         self.assertEqual(result.returncode, 2)
         self.assertIn("invalid choice: 'plain'", result.stderr)
-        self.assertIn("classic", result.stderr)
         self.assertIn("sage", result.stderr)
         self.assertNotIn("Running on", result.stderr + result.stdout)
         self.assertFalse(database.exists())                             # refused before anything was touched
 
     def test_the_server_sends_the_look_it_was_started_with(self):
-        self.assertNotEqual(DEFAULT_LOOK, "classic")                   # so the option, not the default, is what is tested
-        site = start_site(temp_directory(self) / "studio.sqlite3", "--look", "classic")
+        site = start_site(temp_directory(self) / "studio.sqlite3", "--look", "sage")
         try:
             status, body, content_type = get(f"{site.url}/studio/look.css")
             self.assertEqual(status, 200)
             self.assertTrue(content_type.startswith("text/css"))
-            self.assertEqual(body, (LOOKS_DIR / "classic.css").read_bytes())
+            self.assertEqual(body, (LOOKS_DIR / "sage.css").read_bytes())
         finally:
             output = site.stop()
-        self.assertIn("Look: classic", output)
+        self.assertIn("Look: sage", output)
 
 
 if __name__ == "__main__":
