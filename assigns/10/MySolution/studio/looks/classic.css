@@ -266,6 +266,21 @@ pre { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 }
 .output:not([hidden]) + .output-empty { display: none; }
 
+/* Examples to copy, folded away until asked for. One click selects a whole example. */
+.examples { margin: 12px 0 0; color: var(--muted); font-size: 0.9rem; }
+.examples summary { cursor: pointer; font-weight: 600; }
+.examples ul { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.examples li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.examples code {
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: var(--code-bg);
+  color: var(--text);
+  font-family: var(--mono);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
 .statusbar {
   display: flex;
   flex-wrap: wrap;

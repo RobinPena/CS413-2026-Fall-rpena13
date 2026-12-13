@@ -7,6 +7,7 @@ process, exactly as the README does.
 """
 from __future__ import annotations
 
+import html
 import json
 import re
 import tempfile
@@ -217,6 +218,54 @@ class RpcMountTests(unittest.TestCase):
         response = client.post("/rpc", data=rpc_body("lambda.interpret", {"source": slow}),
                                headers={"Content-Type": "application/json"})
         self.assertEqual(response.json["error"]["code"], -32012)
+
+
+class ExampleProgramTests(unittest.TestCase):
+    """The examples the studio page offers a newcomer do what the page says,
+    on the real LAMBDA3, within what a guest is allowed to run."""
+
+    # What each example on the page must do, in the page's order.
+    OUTCOMES = ({"type": "sint", "value": "144"}, {"type": "sint", "value": "10"},
+                {"type": "sint", "value": "42"}, {"type": "sint", "value": "120"}, "type error")
+
+    def setUp(self) -> None:
+        self.client = create_app(store=temp_store(self)).test_client()
+        page = (STUDIO_DIR / "index.html").read_text(encoding="utf-8")
+        block = re.search(r'<details id="program-examples"[^>]*>(.*?)</details>', page, flags=re.DOTALL).group(1)
+        self.examples = [(html.unescape(source), note) for source, note in
+                         re.findall(r'<li><code>(.*?)</code>\s*<span class="hint">(.*?)</span></li>', block)]
+
+    def call(self, method: str, source: str, **params) -> dict:
+        response = self.client.post("/rpc", data=rpc_body(method, {"source": source, **params}),
+                                    headers={"Content-Type": "application/json"})
+        self.assertEqual(response.status_code, 200)
+        return response.json
+
+    def test_the_page_offers_one_example_for_each_stated_outcome(self):
+        self.assertEqual(len(self.examples), len(self.OUTCOMES))
+        for source, _ in self.examples:
+            self.assertLessEqual(len(source.encode()), Limits().guest_source_bytes)
+
+    def test_every_example_does_what_its_note_says(self):
+        for (source, note), outcome in zip(self.examples, self.OUTCOMES, strict=True):
+            with self.subTest(source=source):
+                answer = self.call("lambda.interpret", source)
+                if outcome == "type error":
+                    self.assertEqual(answer["error"]["message"], "LAMBDA type error")
+                    self.assertEqual(self.call("lambda.typecheck", source)["error"]["message"], "LAMBDA type error")
+                    self.assertIn("type error", note)
+                else:
+                    self.assertEqual(answer["result"], outcome)
+                    self.assertIn(f"Evaluates to {outcome['value']}.", note)
+
+    def test_every_correct_example_type_checks_and_compiles_to_both_targets(self):
+        for (source, _), outcome in zip(self.examples, self.OUTCOMES, strict=True):
+            if outcome == "type error":
+                continue
+            with self.subTest(source=source):
+                self.assertEqual(self.call("lambda.typecheck", source)["result"], {"type": outcome["type"]})
+                for target in ("python", "javascript"):
+                    self.assertEqual(self.call("lambda.compile", source, target=target)["result"]["target"], target)
 
 
 class NoCorsTests(unittest.TestCase):

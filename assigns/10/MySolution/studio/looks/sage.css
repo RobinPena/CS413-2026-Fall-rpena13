@@ -526,6 +526,22 @@ body[data-mode] > .message { grid-row: 3; margin-top: 28px; }
 }
 #program-source:focus { box-shadow: inset 0 0 0 2px var(--sage-line); }
 
+/* Examples to copy, folded away until asked for. One click selects a whole example. */
+.examples { padding: 12px 24px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13.5px; }
+.examples summary { cursor: pointer; font-weight: 500; }
+.examples ul { margin: 12px 0 4px; padding: 0; list-style: none; display: grid; gap: 10px; }
+.examples li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+.examples code {
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  background: var(--field);
+  color: var(--text);
+  font: 400 12.5px/1.6 var(--mono);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
 /* The status line: how the last run went, and the error code it gave. */
 .statusbar {
   display: flex;

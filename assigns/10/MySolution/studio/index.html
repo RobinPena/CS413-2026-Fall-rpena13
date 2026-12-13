@@ -141,6 +141,24 @@
             <button id="program-delete" type="button" class="danger">Delete</button>
           </div>
 
+          <!-- Programs a newcomer can copy into Source. Plain text, no script.
+               tests/test_site.py runs every one of them on the real LAMBDA3. -->
+          <details id="program-examples" class="examples">
+            <summary>New to LAMBDA3? Examples to copy into Source</summary>
+            <ul>
+              <li><code>(lam (x: sint) =&gt; x * x)(12)</code>
+                <span class="hint">A function applied to 12. Evaluates to 144.</span></li>
+              <li><code>if 3 &lt; 4 then 10 else 20</code>
+                <span class="hint">A choice. Evaluates to 10.</span></li>
+              <li><code>let double = lam (x: sint) =&gt; x + x in double(21) end</code>
+                <span class="hint">A named function. Evaluates to 42.</span></li>
+              <li><code>(fix fact(n: sint): sint =&gt; if n &lt;= 0 then 1 else n * fact(n - 1))(5)</code>
+                <span class="hint">A function that calls itself. Evaluates to 120.</span></li>
+              <li><code>(lam (x: sint) =&gt; x)(true)</code>
+                <span class="hint">A deliberate mistake. Type-check reports a type error.</span></li>
+            </ul>
+          </details>
+
           <!-- How the last run went, and the error code LAMBDA3 gave, if any -->
           <p id="program-status" class="statusbar idle" role="status" aria-atomic="true">
             <span class="status-item"><span class="status-key">Status</span> <span id="run-status">Not run yet</span></span>

@@ -48,8 +48,8 @@ at `/api/v1` and the LAMBDA3 service from Assign07 at `POST /rpc`.
 
 ## Requirements
 
-- **Python 3.12 or later.** Developed and tested with Python 3.14.10 on
-  macOS (Apple M1 Pro).
+- **Python 3.12 or later.** Developed with Python 3.14.10 and last tested
+  with 3.14.11 on macOS (Apple M1 Pro).
 - The packages in `requirements.txt`: Flask 3.1.3 (the HTTP framework),
   waitress 3.0.2 (the HTTP server), argon2-cffi 25.1.0 (password hashing),
   and jsonschema 4.26.0 (tests only).
@@ -141,6 +141,11 @@ logged as one line with its method, path and status and nothing else.
    ```text
    let fact : sint -> sint = fix fact(n: sint): sint => if n <= 1 then 1 else n * fact(n - 1) in fact(6) end
    ```
+
+   Under the panes, "New to LAMBDA3? Examples to copy into Source" opens five
+   short programs with what each one does. Four evaluate and one is a
+   deliberate type error. Click an example to select it, then copy and paste
+   it into Source.
 
 4. **Run it** with the buttons at the right: Evaluate (`720 : sint`),
    Type-check (`sint`), Emit Python or Emit JavaScript. The answer appears

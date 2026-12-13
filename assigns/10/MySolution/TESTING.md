@@ -23,18 +23,18 @@ default database or needs a running server.
 
 | | |
 | --- | --- |
-| Date | 2026-12-08 |
+| Date | 2026-12-13 (the public deployment checks: 2026-12-08) |
 | Machine | Apple M1 Pro, 16 GB, macOS |
-| Python | 3.14.10, with the packages pinned in `requirements.txt` |
+| Python | 3.14.11, with the packages pinned in `requirements.txt` |
 | SQLite | 3.54.1 (the one in that Python) |
-| Node.js | 26.14.0 |
+| Node.js | 26.15.0 |
 | Browser | Google Chrome, headless |
 
 ## Results
 
 | Suite | Tests | Result | Time |
 | --- | --- | --- | --- |
-| Python (`unittest`) | 645 | 644 pass, 1 skipped | about 50 s |
+| Python (`unittest`) | 648 | 647 pass, 1 skipped | about 1 minute |
 | Page scripts (`node --test`) | 61 | 61 pass | under 1 s |
 | Browser demonstration, look `sage` | 37 checks | 37 pass | about 100 s |
 | Browser demonstration, look `classic` | 37 checks | 37 pass | about 100 s |
@@ -43,7 +43,7 @@ The one skipped test compares the route table with `Assign09.md`, which is
 not in this folder. The Python run prints one `ResourceWarning` about
 `/dev/null`: it comes from the unchanged Assign07 worker and is harmless.
 
-The 645 Python tests include the 114 tests of the Assign07 service
+The 648 Python tests include the 114 tests of the Assign07 service
 (`Assig07/tests/`), which run unchanged against the service as it is mounted
 here.
 
@@ -132,7 +132,13 @@ the production work factor and runs programs in the real LAMBDA3.
 Not tied to a requirement of the assignment: `test_site` (`SecurityHeaderTests`,
 `PageMarkupTests`, `NoCorsTests`) for the Content Security Policy and the
 pages' markup and `test_looks` for the two looks, including the contrast of
-every text colour.
+every text colour. `test_site` (`ExampleProgramTests`) reads the five example
+programs from the studio page and runs each on the real LAMBDA3: the four
+correct ones must give the value the page states, type-check and compile to
+both targets, and the deliberate mistake must be reported as a type error.
+Breaking the examples four ways (a wrong stated value, a changed program, the
+mistake corrected and an example removed) failed these tests each time, after
+the unbroken copy had passed.
 
 ## End-to-end demonstration
 
