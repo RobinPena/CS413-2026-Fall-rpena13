@@ -358,7 +358,7 @@ The application can be put on the internet through a Cloudflare Tunnel. The
 application itself keeps listening on the loopback address only. The tunnel
 is the one way in, and Cloudflare provides the HTTPS.
 
-**Public URL:** <https://generate-hierarchy-specification-possibility.trycloudflare.com>
+**Public URL:** <https://buf-counts-explicitly-dangerous.trycloudflare.com>               
 (started on 2026-12-13). The address comes from a quick tunnel. It works only
 while the tunnel that gave it is running and it changes if the tunnel
 restarts.
