@@ -28,6 +28,8 @@ at `/api/v1` and the LAMBDA3 service from Assign07 at `POST /rpc`.
 | [`TESTING.md`](TESTING.md) | Requirements mapped to tests, with observed results |
 | [`EXPLANATION.md`](EXPLANATION.md) | The project explanation report: how it works and why, with evidence |
 | `LAMBDA-studio-slides.pptx` | The slides for the recorded presentation, with speaker notes |
+| [Recorded presentation](https://youtu.be/SJ58zBMvuBA) | The video walkthrough of the project, about 50 minutes, with a live demonstration |
+| [`AI-TRANSCRIPT.md`](AI-TRANSCRIPT.md) | How AI assistance was used and how its work was reviewed |
 
 ## Contents
 
