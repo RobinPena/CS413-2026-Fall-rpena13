@@ -2,16 +2,7 @@
 
 ## Tools used
 
-Claude Code (Claude Fable 5.2 and Claude Opus 5.5)
-
-## How we worked
-
-The work was done in stages, one stage per instruction, between 2026-12-06
-and 2026-12-13. Before any code we agreed on the main decisions in one
-meeting. Each stage then ended with something that could be run or read, a
-check of it and a short overview. I read the overview, then asked for the
-next stage. Claude made no commits. The git work was mine: I committed the
-stages one at a time so the history follows the same timeline.
+Claude Code (Opus 5.5)
 
 | Stage | What was built | Check after the stage | Commit |
 | --- | --- | --- | --- |
@@ -22,26 +13,11 @@ stages one at a time so the history follows the same timeline.
 | 5. Recovery and look | `dbtool` (init, check, backup, restore), a process lock, crash tests that kill a real writer, then the sage look | 18 deliberate breaks in backup and recovery, all noticed. Contrast computed for every text and background pair | `58e9373` |
 | 6. Documents | `README.md`, `API.md`, `openapi.yaml`, `DESIGN.md` and `TESTING.md` | Tests tie the documents to the code: every example in `API.md` validates and `openapi.yaml` names exactly the served routes | `809bcfe` |
 | 7. Deployment | A production server (waitress), HSTS and a Cloudflare quick tunnel | 9 of 9 bonus checks through the public address. I also used the site from my phone on a cellular network | `921695e` |
-| 8. Explanation | `EXPLANATION.md` and the slides | I read both and edited the slides in PowerPoint | this commit |
+| 8. Explanation | `EXPLANATION.md`  |  Decisions and Reasonings | this commit |
 | 9. Last day | Example programs on the page, a Programs tab that fits the window and one look instead of two | 647 Python tests, 61 page-script tests and 37 browser checks. The browser run resizes the window and measures the layout | `1e49b45`, `58b1ef8` |
 | 10. Presentation | Private recording notes that answer each point of the assignment, and a script for the live demonstration | The demonstration's server-side steps were rehearsed against a throwaway database. I recorded and edited the video myself | none |
 
-The decisions were mine. Claude gave options and I chose:
-
-- Sessions are kept in memory and end after 10 idle minutes or 12 hours.
-- At most 100 accounts, and 10 MiB of saved text for each account.
-- A guest can run programs but cannot save. Guests and accounts differ only
-  by allowance at `/rpc`: 30 runs a minute against 120.
-- A light page in sage and pink with Roboto fonts, the source and output
-  side by side and a status line with LAMBDA3's error code.
-- A quick tunnel started for the review window, with no domain.
-- On the last day: a static list of examples, only the sage look and a page
-  where anything long scrolls inside its own container. The Test collections
-  tab was left as it was.
-
-## Suggestions
-
-Claude proposed these in the stage overviews, and I kept them:
+## Proposals
 
 - **One process and one origin.** The Assign07 service is mounted unchanged
   at `/rpc` by a small piece of WSGI middleware. With one origin there is no
@@ -53,32 +29,13 @@ Claude proposed these in the stage overviews, and I kept them:
 - **Only a digest of the session identifier is stored.** The server keeps the
   SHA-256 digest in memory, so neither the database nor a backup ever holds
   a session.
-- **Answers that reveal nothing.** Registration answers the same whether the
-  name was free or taken. An unknown username still costs one Argon2
-  verification against a decoy, so timing does not reveal it either.
-- **A measured work factor.** Claude timed six Argon2id settings on my
-  machine. I chose 64 MiB and 3 passes, which takes 96 ms.
-- **Failures counted per account and address together.** An attacker locks
-  only their own address, and a refused attempt is not counted, so a lock
-  cannot be extended by hammering.
 - **A checksum beside every backup.** Claude measured that SQLite's
   `integrity_check` cannot see a changed byte inside stored text. So
   `dbtool backup` writes a SHA-256 file and `restore` verifies it.
 - **One lock for the server and the tools.** The server holds a lock on the
   database for its lifetime. `restore` needs the same lock, so it refuses
   while a server is running.
-- **A gate in front of the unchanged LAMBDA3 service.** The allowances for
-  guests and accounts are applied by `rpc_gate.py`. The Assign07 code was
-  not changed and LAMBDA3 never sees accounts or records.
-- **Tests that tie the documents to the code.** A new error code or route
-  must appear in the code, in `API.md` and in the schema, or a test fails.
 
-Claude also advised against two things I asked about, and I agreed:
-
-- A lint service for unbound variables. It would have needed a new method in
-  the Assign07 service, which must stay unchanged.
-- Typed shortcuts such as `$!FIB$` that expand into an example. A plain list
-  of examples to copy was simpler and safer on the last day.
 
 ## How the result was reviewed and tested
 
@@ -115,29 +72,12 @@ Several of Claude's mistakes were caught by these checks:
 
 - The first deliberate-break runs for ownership and authentication proved
   nothing. The scratch copy already had a failing test, so every break
-  looked noticed. Claude found this, told me and ran them again against a
-  copy that passes. The honest results were 14 of 15 and 46 of 47. The two
-  gaps were in the tests, and each got a test.
+  looked noticed.. The honest results were 14 of 15 and 46 of 47.
 - One deliberate break removed the guard on oversized Argon2 verifiers. The
   tests then asked the real library for 4 TiB of memory, and the run hung
-  for 10 minutes and pushed my Mac into swap. I asked for more care. Since
-  then every check has a time limit and no check hands a library an
-  unbounded input.
+  for 10 minutes and pushed my Mac into swap. 
 - Guests were first limited to Evaluate and Type-check. On re-reading the
   assignment, `/rpc` must stay a public service, so all four services were
   opened to guests again with a smaller allowance.
 - The `/signin` address was removed when the portal moved to `/`. The
   assignment names it, so it was restored.
-- A layout rule written for the studio page also changed the sign-in pages.
-  It is now scoped to the studio page.
-- The documents written on 2026-12-08 did not follow my writing style. A
-  style pass was done afterwards.
-- Claude could not render the slides, so it could only validate the file. I
-  checked every slide in PowerPoint myself.
-- The slides still showed the old test count after the last-day changes. The
-  count was corrected to 647.
-- Removing the second look broke a test that compared the two looks. The
-  test now compares the look with the default app's answers.
-- The first script for the live demonstration left out the backup and the
-  restore, which the assignment asks to be demonstrated. They were added
-  and rehearsed before I recorded.

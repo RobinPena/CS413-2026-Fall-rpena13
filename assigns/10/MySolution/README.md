@@ -28,7 +28,7 @@ at `/api/v1` and the LAMBDA3 service from Assign07 at `POST /rpc`.
 | [`TESTING.md`](TESTING.md) | Requirements mapped to tests, with observed results |
 | [`EXPLANATION.md`](EXPLANATION.md) | The project explanation report: how it works and why, with evidence |
 | `LAMBDA-studio-slides.pptx` | The slides for the recorded presentation, with speaker notes |
-| [Recorded presentation](https://youtu.be/SJ58zBMvuBA) | The video walkthrough of the project, about 50 minutes, with a live demonstration |
+| [Recorded presentation](https://youtu.be/SJ58zBMvuBA) | The video walkthrough of the project |
 | [`AI-TRANSCRIPT.md`](AI-TRANSCRIPT.md) | How AI assistance was used and how its work was reviewed |
 
 ## Contents
@@ -358,8 +358,10 @@ The application can be put on the internet through a Cloudflare Tunnel. The
 application itself keeps listening on the loopback address only. The tunnel
 is the one way in, and Cloudflare provides the HTTPS.
 
-**Public URL:** not deployed yet. This line and the notes below are completed
-when the tunnel is set up.
+**Public URL:** <https://generate-hierarchy-specification-possibility.trycloudflare.com>
+(started on 2026-12-13). The address comes from a quick tunnel. It works only
+while the tunnel that gave it is running and it changes if the tunnel
+restarts.
 
 How the public site is started (`ADDRESS` is the `https://` address the
 tunnel gives):
